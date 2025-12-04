@@ -1,0 +1,12 @@
+compile_commands.json
+*.cyclo
+*.bin
+*.exe
+*.o
+*.launch
+*.list
+*.map
+*.d
+*.su
+.cache
+.settings
