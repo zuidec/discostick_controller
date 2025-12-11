@@ -19,13 +19,11 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "dma.h"
-#include "dma2d.h"
 #include "i2c.h"
 #include "quadspi.h"
 #include "sdmmc.h"
 #include "spi.h"
 #include "usart.h"
-#include "usb_device.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -194,14 +192,27 @@ int main(void)
 
   /* USER CODE BEGIN Init */
 
-	// USART2 kernel clock:
-	// uint32_t usart2_clk = HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_USART2);
   /* USER CODE END Init */
 
   /* Configure the system clock */
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
+
+
+  /* USER CODE END SysInit */
+
+  /* Initialize all configured peripherals */
+  MX_GPIO_Init();
+  MX_DMA_Init();
+  MX_I2C1_Init();
+  MX_QUADSPI_Init();
+  MX_SDMMC1_SD_Init();
+  MX_SPI2_Init();
+  MX_USART2_UART_Init();
+  MX_USART3_UART_Init();
+  MX_UART4_Init();
+  /* USER CODE BEGIN 2 */
 	RCC_ClkInitTypeDef clk;
 	uint32_t flashLatency;
 	HAL_RCC_GetClockConfig(&clk, &flashLatency);
@@ -210,24 +221,8 @@ int main(void)
 	uint32_t hclk = HAL_RCC_GetHCLKFreq();
 	uint32_t pclk1 = HAL_RCC_GetPCLK1Freq();
 	uint32_t pclk2 = HAL_RCC_GetPCLK2Freq();
-	printf("[Info]\tsysclk: %lu,\thclk: %lu,\tpclk1: %lu,\tpclk2: %lu,\tflash_latency: %lu\n",
+	printf("\n\n\t\tReboot!\n[Info]\tsysclk: %lu,\thclk: %lu,\tpclk1: %lu,\tpclk2: %lu,\tflash_latency: %lu\n",
 	       sysclk, hclk, pclk1, pclk2, flashLatency);
-
-  /* USER CODE END SysInit */
-
-  /* Initialize all configured peripherals */
-  MX_GPIO_Init();
-  MX_DMA_Init();
-  MX_QUADSPI_Init();
-  MX_SDMMC1_SD_Init();
-  MX_I2C1_Init();
-  MX_SPI2_Init();
-  MX_USB_DEVICE_Init();
-  MX_DMA2D_Init();
-  MX_USART2_UART_Init();
-  /* USER CODE BEGIN 2 */
-	// USART2 kernel clock:
-	printf("\n");
 	printf("[Info]\tChecking I2C addresses for match...\n");
 	uint8_t addr = 0;
 	HAL_GPIO_WritePin(CTP_RST_GPIO_Port, CTP_RST_Pin, GPIO_PIN_SET);
@@ -237,26 +232,17 @@ int main(void)
 	else {
 		printf("[Info]\tNo I2C devices found on bus!\n");
 	}
-
+	HAL_GPIO_WritePin(DISP_SD_CS_GPIO_Port, DISP_SD_CS_Pin, GPIO_PIN_SET);
 	lv_init();
 	disp_init();
 	//disp_test();
 	ui_init();
-	/*
-	 disp = lv_st7796_create(320, 480, LV_LCD_FLAG_NONE, disp_send_cmd,
-	 disp_send_color);
-	 lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_90);
-	 lv_display_set_buffers(disp, fb, NULL, sizeof(fb),
-	 LV_DISPLAY_RENDER_MODE_DIRECT);
-	 lv_display_set_flush_cb(disp, disp_flush);
-	 */
 
-	//ui_init(disp);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-	//disp_test();
+
 #ifdef RUN_BENCHMARK
 	int argc = 3;
 	char *argv[3] = { "null\0", "benchmark\0", "1\0" };
@@ -270,10 +256,10 @@ int main(void)
 	uint32_t log_time = HAL_GetTick();
 	uint32_t lv_update_delay = lv_timer_handler();
 	uint32_t lv_last_update = HAL_GetTick();
+	uint32_t slider_update_time = HAL_GetTick();
 
 	while (1) {
-		// if(touch_event_received)    {
-		if (HAL_GetTick() - touchtimer >= 5) {
+		/*if (HAL_GetTick() - touchtimer >= 5) {
 
 			touch_event_received = false;
 			TS_State_t state;
@@ -283,6 +269,7 @@ int main(void)
 			}
 			touchtimer = HAL_GetTick();
 		}
+		*/
 		if (HAL_GetTick() - lv_last_update >= lv_update_delay) {
 			lv_update_time = HAL_GetTick();
 			ui_tick();
@@ -296,13 +283,17 @@ int main(void)
 		if(HAL_GetTick() - log_time > 200)	{
 			uint32_t lv_avg = get_lv_avg();
 			uint32_t flush_avg = get_flush_avg();
-			//printf("[Info]\tLVGL average time: %lums,\tFlush average time: %lums\n", lv_avg,flush_avg);
+			printf("[Info]\tLVGL average time: %lums,\tFlush average time: %lums\n", lv_avg,flush_avg);
 			log_time = HAL_GetTick();
 		}
-		set_var_thrust_axis_value(demo_axis_update(&thrust_cal));
-		set_var_pitch_axis_value(demo_axis_update(&pitch_cal));
-		set_var_roll_axis_value(demo_axis_update(&roll_cal));
-		set_var_yaw_axis_value(demo_axis_update(&yaw_cal));
+		if(HAL_GetTick()-slider_update_time >3)	{
+			set_var_thrust_axis_value(demo_axis_update(&thrust_cal));
+			set_var_pitch_axis_value(demo_axis_update(&pitch_cal));
+			set_var_roll_axis_value(demo_axis_update(&roll_cal));
+			set_var_yaw_axis_value(demo_axis_update(&yaw_cal));
+			slider_update_time = HAL_GetTick();
+		}
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -332,15 +323,14 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI48|RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
-  RCC_OscInitStruct.HSI48State = RCC_HSI48_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
   RCC_OscInitStruct.PLL.PLLM = 5;
   RCC_OscInitStruct.PLL.PLLN = 192;
   RCC_OscInitStruct.PLL.PLLP = 2;
-  RCC_OscInitStruct.PLL.PLLQ = 10;
+  RCC_OscInitStruct.PLL.PLLQ = 5;
   RCC_OscInitStruct.PLL.PLLR = 2;
   RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_2;
   RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
@@ -430,7 +420,7 @@ void _Error_Handler(const char *file, int line) {
 	printf("[Error]\tSoft fault reached at line %d in file %s\n", line, file);
 	__BKPT();
 	while (1) {
-		;;
+		__asm__("NOP");
 	}
 #endif
   /* USER CODE END Error_Handler_Debug */

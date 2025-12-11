@@ -80,8 +80,6 @@ typedef struct __attribute__((packed)) ContextStateFrame {
 /* USER CODE END 0 */
 
 /* External variables --------------------------------------------------------*/
-extern PCD_HandleTypeDef hpcd_USB_OTG_FS;
-extern DMA2D_HandleTypeDef hdma2d;
 extern DMA_HandleTypeDef hdma_i2c1_rx;
 extern DMA_HandleTypeDef hdma_i2c1_tx;
 extern I2C_HandleTypeDef hi2c1;
@@ -368,69 +366,13 @@ void USART2_IRQHandler(void)
   /* USER CODE END USART2_IRQn 1 */
 }
 
-/**
-  * @brief This function handles DMA2D global interrupt.
-  */
-void DMA2D_IRQHandler(void)
-{
-  /* USER CODE BEGIN DMA2D_IRQn 0 */
-
-  /* USER CODE END DMA2D_IRQn 0 */
-  HAL_DMA2D_IRQHandler(&hdma2d);
-  /* USER CODE BEGIN DMA2D_IRQn 1 */
-
-  /* USER CODE END DMA2D_IRQn 1 */
-}
-
-/**
-  * @brief This function handles USB On The Go FS End Point 1 Out global interrupt.
-  */
-void OTG_FS_EP1_OUT_IRQHandler(void)
-{
-  /* USER CODE BEGIN OTG_FS_EP1_OUT_IRQn 0 */
-
-  /* USER CODE END OTG_FS_EP1_OUT_IRQn 0 */
-  HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS);
-  /* USER CODE BEGIN OTG_FS_EP1_OUT_IRQn 1 */
-
-  /* USER CODE END OTG_FS_EP1_OUT_IRQn 1 */
-}
-
-/**
-  * @brief This function handles USB On The Go FS End Point 1 In global interrupt.
-  */
-void OTG_FS_EP1_IN_IRQHandler(void)
-{
-  /* USER CODE BEGIN OTG_FS_EP1_IN_IRQn 0 */
-
-  /* USER CODE END OTG_FS_EP1_IN_IRQn 0 */
-  HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS);
-  /* USER CODE BEGIN OTG_FS_EP1_IN_IRQn 1 */
-
-  /* USER CODE END OTG_FS_EP1_IN_IRQn 1 */
-}
-
-/**
-  * @brief This function handles USB On The Go FS global interrupt.
-  */
-void OTG_FS_IRQHandler(void)
-{
-  /* USER CODE BEGIN OTG_FS_IRQn 0 */
-
-  /* USER CODE END OTG_FS_IRQn 0 */
-  HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS);
-  /* USER CODE BEGIN OTG_FS_IRQn 1 */
-
-  /* USER CODE END OTG_FS_IRQn 1 */
-}
-
 /* USER CODE BEGIN 1 */
 __attribute__((optimize("O0")))
 void my_fault_handler_c(sContextStateFrame *frame) {
 	// If and only if a debugger is attached, execute a breakpoint
 	// instruction so we can take a look at what triggered the fault
 	printf("[Error]\tHardfault reached, frame dump:\n");
-	printf("\tr0: \t0x%010X\n\tr1: \t0x%010X\n\tr2: \t0x%010X\n\tr3: \t0x%010X\n\tr12: \t0x%010X\n\tlr: \t0x%010X\n\treturn_address: \t0x%010X\n\txpsr: \t0x%010X\n",
+	printf("\tr0: \t0x%010lx\n\tr1: \t0x%010lx\n\tr2: \t0x%010lx\n\tr3: \t0x%010lx\n\tr12: \t0x%010lx\n\tlr: \t0x%010lx\n\treturn_address: \t0x%010lx\n\txpsr: \t0x%010lx\n",
 	       frame->r0, frame->r1, frame->r2, frame->r3, frame->r12, frame->lr,
 	       frame->return_address, frame->xpsr);
 	HALT_IF_DEBUGGING();

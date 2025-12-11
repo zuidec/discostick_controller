@@ -9,10 +9,6 @@ RM := rm -rf
 
 # All of the sources participating in the build are defined here
 -include sources.mk
--include USB_DEVICE/Target/subdir.mk
--include USB_DEVICE/App/subdir.mk
--include Middlewares/ST/STM32_USB_Device_Library/Core/Src/subdir.mk
--include Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Src/subdir.mk
 -include Drivers/lvgl/tests/unity/subdir.mk
 -include Drivers/lvgl/tests/test_images/stride_align64/UNCOMPRESSED/subdir.mk
 -include Drivers/lvgl/tests/test_images/stride_align64/RLE/subdir.mk
@@ -106,6 +102,7 @@ RM := rm -rf
 -include Drivers/lvgl/src/libs/libpng/subdir.mk
 -include Drivers/lvgl/src/libs/libjpeg_turbo/subdir.mk
 -include Drivers/lvgl/src/libs/gstreamer/subdir.mk
+-include Drivers/lvgl/src/libs/gltf/math/subdir.mk
 -include Drivers/lvgl/src/libs/gltf/gltf_view/assets/subdir.mk
 -include Drivers/lvgl/src/libs/gltf/gltf_environment/subdir.mk
 -include Drivers/lvgl/src/libs/gif/AnimatedGIF/src/subdir.mk
@@ -325,8 +322,8 @@ all: main-build
 main-build: discostick_controller.elf secondary-outputs
 
 # Tool invocations
-discostick_controller.elf discostick_controller.map: $(OBJS) $(USER_OBJS) /home/zuidec/programming/stmcube/discostick_controller/STM32H743VITX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "discostick_controller.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m7 -T"/home/zuidec/programming/stmcube/discostick_controller/STM32H743VITX_FLASH.ld" --specs=nosys.specs -Wl,-Map="discostick_controller.map" -Wl,--gc-sections -static -z noexecstack --specs=nano.specs -mfpu=fpv5-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+discostick_controller.elf discostick_controller.map: $(OBJS) $(USER_OBJS) /home/zuidec/programming/stmcube/discostick_controller/STM32H743XG_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-gcc -o "discostick_controller.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m7 -T"/home/zuidec/programming/stmcube/discostick_controller/STM32H743XG_FLASH.ld" --specs=nosys.specs -Wl,-Map="discostick_controller.map" -Wl,--gc-sections -static -z noexecstack --specs=nano.specs -mfpu=fpv5-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 

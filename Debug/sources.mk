@@ -23,8 +23,8 @@ C_DEPS :=
 # Every subdirectory with source files must be described here
 SUBDIRS := \
 Core/Src \
-Core/Src/ui/images \
 Core/Src/ui \
+Core/Src/ui/images \
 Core/Startup \
 Drivers/STM32H7xx_HAL_Driver/Src \
 Drivers/ft6336u \
@@ -192,6 +192,7 @@ Drivers/lvgl/src/libs/gif/AnimatedGIF/src \
 Drivers/lvgl/src/libs/gif \
 Drivers/lvgl/src/libs/gltf/gltf_environment \
 Drivers/lvgl/src/libs/gltf/gltf_view/assets \
+Drivers/lvgl/src/libs/gltf/math \
 Drivers/lvgl/src/libs/gstreamer \
 Drivers/lvgl/src/libs/libjpeg_turbo \
 Drivers/lvgl/src/libs/libpng \
@@ -286,8 +287,4 @@ Drivers/lvgl/tests/test_images/stride_align64/LZ4 \
 Drivers/lvgl/tests/test_images/stride_align64/RLE \
 Drivers/lvgl/tests/test_images/stride_align64/UNCOMPRESSED \
 Drivers/lvgl/tests/unity \
-Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Src \
-Middlewares/ST/STM32_USB_Device_Library/Core/Src \
-USB_DEVICE/App \
-USB_DEVICE/Target \
 
