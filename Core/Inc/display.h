@@ -11,9 +11,6 @@
 #include "lvgl/lvgl.h"
 #include "main.h"
 
-extern volatile uint32_t flush_start_time;
-extern volatile uint32_t flush_time;
-
 void disp_init(void);
 void disp_test(void);
 void disp_test_update(void);

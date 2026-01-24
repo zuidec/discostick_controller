@@ -46,14 +46,14 @@ extern "C" {
 
 /* Exported macro ------------------------------------------------------------*/
 /* USER CODE BEGIN EM */
-
+#ifdef USE_HALL_ERRORHANDLER
 /* USER CODE END EM */
 
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
 /* USER CODE BEGIN EFP */
-
+#endif
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
@@ -82,7 +82,6 @@ void Error_Handler(void);
 #define FLASH_IO3_GPIO_Port GPIOD
 #define CTP_INT_Pin GPIO_PIN_5
 #define CTP_INT_GPIO_Port GPIOB
-#define CTP_INT_EXTI_IRQn EXTI9_5_IRQn
 #define FLASH_CS_Pin GPIO_PIN_6
 #define FLASH_CS_GPIO_Port GPIOB
 #define CTP_SDA_Pin GPIO_PIN_7
@@ -93,8 +92,7 @@ void Error_Handler(void);
 #define CTP_RST_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
-extern void _Error_Handler(const char *, int);
-#define Error_Handler() _Error_Handler(__FILE__, __LINE__)
+
 /* USER CODE END Private defines */
 
 #ifdef __cplusplus

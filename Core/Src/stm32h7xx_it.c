@@ -22,40 +22,18 @@
 #include "stm32h7xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "logger.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN TD */
-typedef struct __attribute__((packed)) ContextStateFrame {
-	uint32_t r0;
-	uint32_t r1;
-	uint32_t r2;
-	uint32_t r3;
-	uint32_t r12;
-	uint32_t lr;
-	uint32_t return_address;
-	uint32_t xpsr;
-} sContextStateFrame;
+
 
 /* USER CODE END TD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define HALT_IF_DEBUGGING()                              \
-  do {                                                   \
-    if ((*(volatile uint32_t *)0xE000EDF0) & (1 << 0)) { \
-      __asm("bkpt 1");                                   \
-    }                                                    \
-} while (0)
 
-#define HARDFAULT_HANDLING_ASM(_x)               \
-  __asm volatile(                                \
-      "tst lr, #4 \n"                            \
-      "ite eq \n"                                \
-      "mrseq r0, msp \n"                         \
-      "mrsne r0, psp \n"                         \
-      "b my_fault_handler_c \n"                  \
-                                                 )
 
 /* USER CODE END PD */
 
@@ -128,7 +106,7 @@ void HardFault_Handler(void)
 void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
-
+	HARDFAULT_HANDLING_ASM();
   /* USER CODE END MemoryManagement_IRQn 0 */
   while (1)
   {
@@ -143,7 +121,7 @@ void MemManage_Handler(void)
 void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
-
+	HARDFAULT_HANDLING_ASM();
   /* USER CODE END BusFault_IRQn 0 */
   while (1)
   {
@@ -158,7 +136,7 @@ void BusFault_Handler(void)
 void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
-
+	HARDFAULT_HANDLING_ASM();
   /* USER CODE END UsageFault_IRQn 0 */
   while (1)
   {
@@ -297,20 +275,6 @@ void DMA1_Stream2_IRQHandler(void)
 }
 
 /**
-  * @brief This function handles EXTI line[9:5] interrupts.
-  */
-void EXTI9_5_IRQHandler(void)
-{
-  /* USER CODE BEGIN EXTI9_5_IRQn 0 */
-
-  /* USER CODE END EXTI9_5_IRQn 0 */
-  HAL_GPIO_EXTI_IRQHandler(CTP_INT_Pin);
-  /* USER CODE BEGIN EXTI9_5_IRQn 1 */
-
-  /* USER CODE END EXTI9_5_IRQn 1 */
-}
-
-/**
   * @brief This function handles I2C1 event interrupt.
   */
 void I2C1_EV_IRQHandler(void)
@@ -367,21 +331,5 @@ void USART2_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
-__attribute__((optimize("O0")))
-void my_fault_handler_c(sContextStateFrame *frame) {
-	// If and only if a debugger is attached, execute a breakpoint
-	// instruction so we can take a look at what triggered the fault
-	printf("[Error]\tHardfault reached, frame dump:\n");
-	printf("\tr0: \t0x%010lx\n\tr1: \t0x%010lx\n\tr2: \t0x%010lx\n\tr3: \t0x%010lx\n\tr12: \t0x%010lx\n\tlr: \t0x%010lx\n\treturn_address: \t0x%010lx\n\txpsr: \t0x%010lx\n",
-	       frame->r0, frame->r1, frame->r2, frame->r3, frame->r12, frame->lr,
-	       frame->return_address, frame->xpsr);
-	HALT_IF_DEBUGGING();
 
-	// Logic for dealing with the exception. Typically:
-	//  - log the fault which occurred for postmortem analysis
-	//  - If the fault is recoverable,
-	//    - clear errors and return back to Thread Mode
-	//  - else
-	//    - reboot system
-}
 /* USER CODE END 1 */

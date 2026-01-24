@@ -5,11 +5,13 @@
  *      Author: zuidec
  */
 
+#include <stdio.h>
 #include "main.h"
 #include "lvgl/lvgl.h"
 #include "display.h"
 #include "lvgl/src/drivers/display/st7796/lv_st7796.h"
 #include "ts.h"
+#include "logger.h"
 
 #define MY_DISP_HOR_RES  		(320)
 #define MY_DISP_VER_RES    		(480)
@@ -32,16 +34,14 @@ static disp_cmds_t disp_cmds = { .caset = 0x2A,
  * Variables
  */
 extern SPI_HandleTypeDef hspi2;
-volatile lv_display_t *lcd_disp;
+static lv_display_t *lcd_disp;
 static volatile int lcd_bus_busy = 0;
-__attribute__((section(".ram_d2")))   static uint8_t buf1[FB_SIZE] __attribute__((aligned(16)));
-__attribute__((section(".ram_d3")))   static uint8_t buf2[FB_SIZE] __attribute__((aligned(16)));
+__attribute__((section(".ram_d2")))   static volatile uint8_t buf1[FB_SIZE] __attribute__((aligned(16)));
+__attribute__((section(".ram_d3")))   static volatile uint8_t buf2[FB_SIZE] __attribute__((aligned(16)));
 
-lv_indev_t *lcd_touch;
+static lv_indev_t *lcd_touch;
 extern I2C_HandleTypeDef hi2c1;
 static volatile bool touch_event;
-volatile uint32_t flush_start_time = 0;
-volatile uint32_t flush_time = 0;
 ;
 
 /*
@@ -115,7 +115,7 @@ void disp_init(void) {
 
 
 	uint32_t buf_size = FB_SIZE;
-	lv_display_set_buffers(lcd_disp, buf1, buf2, buf_size,
+	lv_display_set_buffers(lcd_disp, (void*)buf1, (void*)buf2, buf_size,
 	                       LV_DISPLAY_RENDER_MODE_PARTIAL);
 
 	lv_display_set_flush_cb(lcd_disp, disp_flush);
@@ -227,7 +227,7 @@ static void disp_send_color(lv_display_t *disp, const uint8_t *cmd,
 		HAL_StatusTypeDef res = HAL_SPI_Transmit_DMA(&hspi2, param,
 		                                             (uint16_t) tx_size);
 		if (HAL_OK != res) {
-			_Error_Handler(__FILE__, __LINE__);
+			log_error("SPI transmit failed in disp_send_color with HAL error: %s", get_hal_error_string(res));
 		}
 		/* NOTE: CS will be reset in the transfer ready callback */
 	}
@@ -238,7 +238,6 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 	uint8_t data[4];
 
 	/*Column addresses*/
-	flush_start_time = HAL_GetTick();
 	uint16_t w = area->x2 - area->x1 + 1;
 	uint16_t h = area->y2 - area->y1 + 1;
 
@@ -272,7 +271,6 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 	}
 
 
-	flush_start_time = HAL_GetTick();
 	lcd_bus_busy = 1;
 	uint16_t w = area->x2 - area->x1+1;
 	uint16_t h = area->y2 - area->y1+1;
@@ -299,7 +297,7 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 		HAL_SPI_Transmit(&hspi2, &data[0], sizeof(data)/2, BUS_SPI_POLL_TIMEOUT);
 	}
 	else	{
-		printf("[Warn]\tError in SPI transmit in %s at line: %ll",__FILE__,__LINE__);
+		log_warning("Error in SPI transmit in %s at line: %d",__FILE__,__LINE__);
 	}
 //	disp_cs_disable();
 
@@ -311,7 +309,7 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 		HAL_SPI_Transmit(&hspi2, &data[4], sizeof(data)/2, BUS_SPI_POLL_TIMEOUT);
 	}
 	else	{
-		printf("[Warn]\tError in SPI transmit in %s at line: %ll",__FILE__,__LINE__);
+		log_warning("Error in SPI transmit in %s at line: %d",__FILE__,__LINE__);
 	}
 //	disp_cs_disable();
 
@@ -326,7 +324,7 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 		HAL_SPI_Transmit_DMA(&hspi2, (uint8_t*)px_map, size);
 	}
 	else	{
-		printf("[Warn]\tError in SPI transmit in %s at line: %ll",__FILE__,__LINE__);
+		log_warning("Error in SPI transmit in %s at line: %d",__FILE__,__LINE__);
 	}
 	/* IMPORTANT!!!
 	 * Inform LVGL that flushing is complete so buffer can be modified again. */
@@ -356,7 +354,6 @@ void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi) {
 		lcd_bus_busy = 0;
 		//disp_cs_disable();
 		lv_display_flush_ready(lcd_disp);
-		flush_time = HAL_GetTick() - flush_start_time;
 	}
 }
 

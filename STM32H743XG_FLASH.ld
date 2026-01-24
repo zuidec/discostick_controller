@@ -93,6 +93,12 @@ SECTIONS
     *(.ram_d3*)
   } >RAM_D3
   
+  .flash2 :
+  {
+    *(.flash2)
+    *(.flash2*)
+  }
+
   /* The program code and other data goes into FLASH */
   .text :
   {

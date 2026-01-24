@@ -1,5 +1,7 @@
 *.cyclo
 *.bin
+*.elf
+*.zip
 *.exe
 *.o
 *.launch
@@ -8,6 +10,11 @@
 *.d
 *.su
 *.bak
+*.log
+*.out
 compile_commands.json
 .cache
 .settings
+Debug/*
+Release/*
+.vscode

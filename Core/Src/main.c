@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "crc.h"
 #include "dma.h"
 #include "i2c.h"
 #include "quadspi.h"
@@ -28,31 +29,22 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdio.h>
 #include "lvgl/lvgl.h"
+#include "actions.h"
 #include "display.h"
-#ifdef RUN_BENCHMARK
-	#include "lvgl/demos/lv_demos.h"
-#endif
 #include "ts.h"
 #include "ui.h"
 #include "vars.h"
-//#include "usbd_cdc_if.h"
+#include "ui_types.h"
+#include "calibration.h"
+#include "logger.h"
+#include "input_filter.h"
+#include "dev_id_strings.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
-typedef struct __attribute__((packed)) {
-	int16_t physical_max;
-	int16_t physical_min;
-	int16_t physical_range;
-	int16_t logical_max;
-	int16_t logical_min;
-	int16_t logical_range;
-	int16_t zero;
-	float step_size;
-	uint8_t is_reversed;
-	uint8_t is_symmetric;
-} axis_calibration_factors_t;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -69,9 +61,11 @@ typedef struct __attribute__((packed)) {
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-extern volatile uint32_t flush_start_time;
-extern volatile uint32_t flush_time;
 static bool touch_event_received = false;
+input_filter_t pitch_filter;
+input_filter_t roll_filter;
+input_filter_t thrust_filter;
+input_filter_t yaw_filter;
 volatile axis_calibration_factors_t thrust_cal = { .physical_max = 2047,
                                           .physical_min = 0,
                                           .logical_max = 2047,
@@ -89,9 +83,10 @@ volatile axis_calibration_factors_t pitch_cal = { .physical_max = 1023,
                                          .zero = 0,
                                          .physical_range = 2047,
                                          .logical_range = 2047,
-                                         .step_size = 0,
+                                         .step_size = 0.0f,
                                          .is_reversed = 0,
-                                         .is_symmetric = 1 };
+                                         .is_symmetric = 1,
+										 .filter_alpha = 0.3f };
 volatile axis_calibration_factors_t roll_cal = { .physical_max = 1023,
                                         .physical_min = -1023,
                                         .logical_max = 1023,
@@ -101,7 +96,7 @@ volatile axis_calibration_factors_t roll_cal = { .physical_max = 1023,
                                         .logical_range = 2047,
                                         .step_size = 0,
                                         .is_reversed = 0,
-                                        .is_symmetric = 0 };
+                                        .is_symmetric = 1 };
 volatile axis_calibration_factors_t yaw_cal = { .physical_max = 1023,
                                        .physical_min = -1023,
                                        .logical_max = 1023,
@@ -114,63 +109,89 @@ volatile axis_calibration_factors_t yaw_cal = { .physical_max = 1023,
                                        .is_symmetric = 1 };
 
 lv_display_t *disp;
-static uint32_t lv_time_log[100] = {0};
-static uint32_t flush_time_log[100] = {0};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-//void _Error_Handler(const char* file, int line);
 static bool checki2caddr(uint8_t*);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-int32_t demo_axis_update(volatile axis_calibration_factors_t* cal) {
-	if(cal->is_symmetric)	{
-		if(cal->zero + 2 > cal->logical_max)	{
-			cal->is_symmetric = 0;
+int32_t demo_axis_update(volatile axis_calibration_factors_t* cal, int32_t curval, bool* dir_up)	{
+	if(*dir_up)	{
+		if(curval + 2 > cal->physical_max)	{
+			*dir_up = false;
 		}
 		else	{
-			cal->zero += 2;
+			curval +=2;
 		}
 	}
 	else	{
-		if(cal->zero - 2 < cal->logical_min)	{
-			cal->is_symmetric = 1;
+		if(curval - 2 < cal->physical_min)	{
+			*dir_up = true;
 		}
 		else	{
-			cal->zero -= 2;
+			curval -= 2;
 		}
 	}
-	return cal->zero;
+	return curval;
 }
 
-void update_average(uint32_t lvtime, uint32_t flushtime)	{
-	static uint32_t log_idx = 0;
-	lv_time_log[log_idx] = lvtime;
-	flush_time_log[log_idx] = flushtime;
-	log_idx++;
-	if(log_idx >= 100)	{
-		log_idx = 0;
-	}
+void axis_init()    {
+    init_axis_handle(get_axis_handle(axis_pitch), axis_pitch, &pitch_cal);
+    set_var_pitch_is_connected(true);
+    set_var_pitch_axis_disabled(false);
+    input_filter_init(&pitch_filter, pitch_cal.filter_alpha);
+    recalculate_calibration(&pitch_cal);
+    init_axis_handle(get_axis_handle(axis_roll), axis_roll, &roll_cal);
+    set_var_roll_is_connected(true);
+    set_var_roll_axis_disabled(false);
+    input_filter_init(&roll_filter, roll_cal.filter_alpha);
+    recalculate_calibration(&roll_cal);
+    init_axis_handle(get_axis_handle(axis_thrust), axis_thrust, &thrust_cal);
+    set_var_thrust_is_connected(true);
+    set_var_thrust_axis_disabled(false);
+    input_filter_init(&thrust_filter, thrust_cal.filter_alpha);
+    recalculate_calibration(&thrust_cal);
+    init_axis_handle(get_axis_handle(axis_yaw), axis_yaw, &yaw_cal);
+    set_var_yaw_is_connected(true);
+    set_var_yaw_axis_disabled(false);
+    input_filter_init(&yaw_filter, yaw_cal.filter_alpha);
+    recalculate_calibration(&yaw_cal);
 }
-uint32_t get_lv_avg(void)	{
-	uint32_t avg = 0;
-	for(int i=0;i<100;i++){
-		avg += lv_time_log[i];
-	}
-	avg = avg/100;
-	return avg;
+
+
+static void print_boot_msg() {
+    log_printf("\n");
+	log_info("\033[0;37mBooting from internal flash...");
+    uint32_t uuid[3] =  {HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()}; 
+    uint32_t devid = HAL_GetDEVID();
+    log_info("\033[0;37mDevice family: %s, Device revision: 0x%04x", get_stm32_family_str((uint16_t)(devid & 0x0FFF)),(uint16_t)((devid >> 16) & 0xFFFF));
+    log_info("\033[0;37mDevice UID: %lu%lu%lu", uuid[0], uuid[1], uuid[2]);
+	RCC_ClkInitTypeDef clk;
+	uint32_t flashLatency;
+	HAL_RCC_GetClockConfig(&clk, &flashLatency);
+	uint32_t sysclk = HAL_RCC_GetSysClockFreq();
+	uint32_t hclk = HAL_RCC_GetHCLKFreq();
+	uint32_t pclk1 = HAL_RCC_GetPCLK1Freq();
+	uint32_t pclk2 = HAL_RCC_GetPCLK2Freq();
+    log_info("\033[0;37msysclk: %lu, hclk: %lu, pclk1: %lu, pclk2: %lu, flash_latency: %lu",
+                sysclk, hclk, pclk1, pclk2, flashLatency);
 }
-uint32_t get_flush_avg(void)	{
-	uint32_t avg = 0;
-	for(int i=0;i<100;i++){
-		avg += flush_time_log[i];
+
+static void ts_i2c_probe()  {
+    log_info("Checking I2C bus for screen...");
+
+	uint8_t addr = 0;
+	HAL_GPIO_WritePin(CTP_RST_GPIO_Port, CTP_RST_Pin, GPIO_PIN_SET);
+	if ( true == checki2caddr(&addr)) {
+		log_info("Found I2C screen at address: %#02x!", addr);
 	}
-	avg = avg/100;
-	return avg;
+	else {
+		log_warning("No I2C devices found on bus!");
+	}
 }
 /* USER CODE END 0 */
 
@@ -207,91 +228,62 @@ int main(void)
   MX_DMA_Init();
   MX_I2C1_Init();
   MX_QUADSPI_Init();
-  MX_SDMMC1_SD_Init();
-  MX_SPI2_Init();
   MX_USART2_UART_Init();
   MX_USART3_UART_Init();
   MX_UART4_Init();
+  MX_CRC_Init();
+  MX_SDMMC1_SD_Init();
+  MX_SPI2_Init();
   /* USER CODE BEGIN 2 */
-	RCC_ClkInitTypeDef clk;
-	uint32_t flashLatency;
-	HAL_RCC_GetClockConfig(&clk, &flashLatency);
-
-	uint32_t sysclk = HAL_RCC_GetSysClockFreq();
-	uint32_t hclk = HAL_RCC_GetHCLKFreq();
-	uint32_t pclk1 = HAL_RCC_GetPCLK1Freq();
-	uint32_t pclk2 = HAL_RCC_GetPCLK2Freq();
-	printf("\n\n\t\tReboot!\n[Info]\tsysclk: %lu,\thclk: %lu,\tpclk1: %lu,\tpclk2: %lu,\tflash_latency: %lu\n",
-	       sysclk, hclk, pclk1, pclk2, flashLatency);
-	printf("[Info]\tChecking I2C addresses for match...\n");
-	uint8_t addr = 0;
-	HAL_GPIO_WritePin(CTP_RST_GPIO_Port, CTP_RST_Pin, GPIO_PIN_SET);
-	if ( true == checki2caddr(&addr)) {
-		printf("[Info]\tFound I2C device at address: %#02x!\n", addr);
-	}
-	else {
-		printf("[Info]\tNo I2C devices found on bus!\n");
-	}
+    print_boot_msg();
+    ts_i2c_probe();
 	HAL_GPIO_WritePin(DISP_SD_CS_GPIO_Port, DISP_SD_CS_Pin, GPIO_PIN_SET);
 	lv_init();
 	disp_init();
-	//disp_test();
+    axis_init();
 	ui_init();
-
+    log_info("Initialization complete, jumping to main loop");
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 
-#ifdef RUN_BENCHMARK
-	int argc = 3;
-	char *argv[3] = { "null\0", "benchmark\0", "1\0" };
-	//char *argv[3] = { "null\0", "widgets\0", "1\0" };
-	if (!lv_demos_create(&argv[1], argc - 1)) {
-		lv_demos_show_help();
-	}
-#endif
-	uint32_t touchtimer = HAL_GetTick();
-	uint32_t lv_update_time = 0;
-	uint32_t log_time = HAL_GetTick();
 	uint32_t lv_update_delay = lv_timer_handler();
 	uint32_t lv_last_update = HAL_GetTick();
-	uint32_t slider_update_time = HAL_GetTick();
+	uint32_t axis_update_time = HAL_GetTick();
+    uint32_t full_refresh_countdown = 200;
+
+    int32_t pval =0;
+    int32_t rval = 0;
+    int32_t yval = 0;
+    int32_t tval = 0;
+    bool pdir = true;
+    bool rdir = true;
+    bool ydir = true;
+    bool tdir = true;
 
 	while (1) {
-		/*if (HAL_GetTick() - touchtimer >= 5) {
-
-			touch_event_received = false;
-			TS_State_t state;
-			int32_t ret = TS_GetState(0, &state);
-			if (ret == TS_ERROR_NONE && state.TouchDetected == true) {
-				//printf("[Info]\tTouch event received! Coordinates: \tX:%lu \tY:%lu, Touch detected: %s\n",state.TouchX, state.TouchY,state.TouchDetected ? "true" : "false");
-			}
-			touchtimer = HAL_GetTick();
-		}
-		*/
 		if (HAL_GetTick() - lv_last_update >= lv_update_delay) {
-			lv_update_time = HAL_GetTick();
 			ui_tick();
-			//disp_test_update();
 			lv_update_delay = lv_timer_handler();
 			lv_last_update = HAL_GetTick();
-
-			lv_update_time = HAL_GetTick()-lv_update_time;
-			update_average(lv_update_time, flush_time);
+            full_refresh_countdown--;
+            if(full_refresh_countdown == 0) {
+                lv_obj_invalidate(lv_scr_act());
+                full_refresh_countdown = 200;
+            }
 		}
-		if(HAL_GetTick() - log_time > 200)	{
-			uint32_t lv_avg = get_lv_avg();
-			uint32_t flush_avg = get_flush_avg();
-			printf("[Info]\tLVGL average time: %lums,\tFlush average time: %lums\n", lv_avg,flush_avg);
-			log_time = HAL_GetTick();
-		}
-		if(HAL_GetTick()-slider_update_time >3)	{
-			set_var_thrust_axis_value(demo_axis_update(&thrust_cal));
-			set_var_pitch_axis_value(demo_axis_update(&pitch_cal));
-			set_var_roll_axis_value(demo_axis_update(&roll_cal));
-			set_var_yaw_axis_value(demo_axis_update(&yaw_cal));
-			slider_update_time = HAL_GetTick();
+		if(HAL_GetTick()-axis_update_time >2)	{
+            tval = apply_calibration(&thrust_cal, demo_axis_update(&thrust_cal,tval,&tdir));
+			set_var_thrust_axis_value(tval);
+            pval = apply_calibration(&pitch_cal, demo_axis_update(&pitch_cal,pval,&pdir));
+			set_var_pitch_axis_value(pval);
+            rval = apply_calibration(&roll_cal, demo_axis_update(&roll_cal,rval,&rdir));
+			set_var_roll_axis_value(rval);
+            yval = apply_calibration(&yaw_cal, demo_axis_update(&yaw_cal,yval,&ydir));
+			set_var_yaw_axis_value(yval);
+            action_update_cyclic_box(NULL);
+			axis_update_time = HAL_GetTick();
 		}
 
     /* USER CODE END WHILE */
@@ -413,18 +405,10 @@ void Error_Handler(void)
 	__disable_irq();
 	while (1) {
 	}
-
-#else
-void _Error_Handler(const char *file, int line) {
-	__disable_irq();
-	printf("[Error]\tSoft fault reached at line %d in file %s\n", line, file);
-	__BKPT();
-	while (1) {
-		__asm__("NOP");
-	}
+}
 #endif
   /* USER CODE END Error_Handler_Debug */
-}
+
 #ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
@@ -437,7 +421,7 @@ void assert_failed(uint8_t *file, uint32_t line)
 {
   /* USER CODE BEGIN 6 */
   /* User can add his own implementation to report the file name and line number,
-     ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
+      printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
