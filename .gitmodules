@@ -1,4 +1,7 @@
 [submodule "Drivers/lvgl"]
 	path = Drivers/lvgl
-	url = https://github.com/lvgl/lvgl.git
+	url = git@github.com:lvgl/lvgl.git
     branch = release/v9.4
+[submodule "Drivers/discostick_common"]
+	path = Drivers/discostick_common
+	url = git@github.com:zuidec/discostick_common.git

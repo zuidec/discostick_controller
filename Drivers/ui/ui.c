@@ -7,6 +7,7 @@
 #include "images.h"
 #include "actions.h"
 #include "vars.h"
+#include "logger.h"
 
 
 
@@ -42,6 +43,23 @@ void loadScreen(enum ScreensEnum screenId) {
     currentScreen = screenId - 1;
     lv_obj_t *screen = getLvglObjectFromIndex(currentScreen);
     lv_scr_load_anim(screen, LV_SCR_LOAD_ANIM_FADE_IN, 200, 0, false);
+    switch(screenId)    {
+        case SCREEN_ID_MAIN:
+            log_debug("Loaded main screen");
+            break;
+        case SCREEN_ID_SETTINGS:
+            log_debug("Loaded settings screen");
+            break;
+        case SCREEN_ID_CALIBRATION:
+            log_debug("Loaded calibration screen");
+            break;
+        case SCREEN_ID_DETAILS:
+            log_debug("Loaded details screen");
+            break;
+        default:
+            log_warning("Attempted to load unknown screen");
+            break;
+    }
 }
 
 void ui_init() {
