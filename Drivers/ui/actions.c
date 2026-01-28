@@ -5,7 +5,7 @@
 #include "vars.h"
 #include "ui_types.h"
 #include "logger.h"
-#include "calibration.h"
+#include "axis_control.h"
 #include "comms.h"
 #include "nanoprintf.h"
 #include "screens.h"
@@ -49,7 +49,11 @@ void action_load_screen_main(lv_event_t * e)    {
 const float cyc_box_step_size = (AXIS_LINE_LENGTH - CYCLIC_BOX_WIDTH) / 2046.0f;
 
 static void calibration_preload(axis_t cur_axis)    {
-    axis_handle_t *handle = get_axis_handle(cur_axis);
+    ui_axis_handle_t *handle = get_ui_axis_handle(cur_axis);
+    if(handle == NULL)  {
+        log_error("ui_axis_handle_t pointer is NULL!");
+        return;
+    }
     set_var_selected_axis(cur_axis);
     handle->instructions->current_step = 0;
     set_var_calibration_scr_instruction(handle->instructions->step_one);
@@ -71,6 +75,7 @@ static void details_preload(axis_t cur_axis)    {
 
 void action_update_cyclic_box(lv_event_t *e) {
     lv_event_code_t event = lv_event_get_code(e);
+    (void)event;
     //if(event==LV_EVENT_INSERT)   {
         int32_t x_val = CYCLIC_BOX_X_BASE;
         int32_t y_val = CYCLIC_BOX_Y_BASE;
@@ -203,28 +208,30 @@ void action_calibration_next(lv_event_t * e)    {
 	if(event==LV_EVENT_PRESSED) {
         axis_t cur_axis = get_var_selected_axis();
         axis_handle_t* cur_handle = get_axis_handle(cur_axis);
-        if(cur_handle == NULL)  {
+        ui_axis_handle_t* ui_handle = get_ui_axis_handle(cur_axis);
+
+        if(cur_handle == NULL||ui_handle == NULL)  {
             log_error("axis_handle_t pointer is NULL!");
             set_var_calibration_scr_instruction(null_axis);
             return;
         }
-        else if(cur_handle->instructions->current_step ==0)  {
-            set_var_calibration_first_value(cur_handle->axis_value);
-            cur_handle->instructions->current_step = 1;
-            set_var_calibration_scr_instruction(cur_handle->instructions->step_two);
+        else if(ui_handle->instructions->current_step ==0)  {
+            set_var_calibration_first_value(ui_handle->axis_value);
+            ui_handle->instructions->current_step = 1;
+            set_var_calibration_scr_instruction(ui_handle->instructions->step_two);
         }
-        else if(cur_handle->instructions->current_step == 1)    {
-            set_var_calibration_second_value(cur_handle->axis_value);
-            cur_handle->instructions->current_step = 2;
-            set_var_calibration_scr_instruction(cur_handle->instructions->step_three);
+        else if(ui_handle->instructions->current_step == 1)    {
+            set_var_calibration_second_value(ui_handle->axis_value);
+            ui_handle->instructions->current_step = 2;
+            set_var_calibration_scr_instruction(ui_handle->instructions->step_three);
         }
-        else if(cur_handle->instructions->current_step == 2)    {
-            set_var_calibration_zero(cur_handle->axis_value);
-            cur_handle->instructions->current_step = 3;
-            cur_handle->cal_factors->physical_max = get_var_calibration_first_value();
-            cur_handle->cal_factors->physical_min = get_var_calibration_second_value();
-            cur_handle->cal_factors->zero = get_var_calibration_zero();
-            set_var_calibration_scr_instruction(cur_handle->instructions->complete);
+        else if(ui_handle->instructions->current_step == 2)    {
+            set_var_calibration_zero(ui_handle->axis_value);
+            ui_handle->instructions->current_step = 3;
+            cur_handle->calibration.physical_max = get_var_calibration_first_value();
+            cur_handle->calibration.physical_min = get_var_calibration_second_value();
+            cur_handle->calibration.zero = get_var_calibration_zero();
+            set_var_calibration_scr_instruction(ui_handle->instructions->complete);
             set_var_calibration_save_btn_disabled(false);
         }
    }
@@ -238,7 +245,7 @@ void action_calibration_save(lv_event_t * e)    {
             log_error("axis_handle_t pointer is NULL!");
             return;
         }
-        recalculate_calibration(handle->cal_factors);
+        recalculate_calibration(&handle->calibration);
         upload_calibration_factors(handle); 
         set_var_selected_axis(axis_none);
         set_var_calibration_first_value(0);
@@ -296,32 +303,33 @@ void action_details_msg_box_submit(lv_event_t * e)  {
         return;
     }
     axis_handle_t *handle = get_axis_handle(get_var_selected_axis());
-    if(handle == NULL)  {
+    ui_axis_handle_t *ui_handle = get_ui_axis_handle(get_var_selected_axis());
+    if(handle == NULL || ui_handle == NULL)  {
         log_error("axis_handle_t pointer is NULL!");
         return;
     }
     
     if(false == get_var_details_msg_box_num_hidden())  {
-        char* curval = get_var_details_msg_num_value();
+        const char* curval = get_var_details_msg_num_value();
         if(0==strncmp(get_var_details_msg_label(),"physical_max\0", 16))    {
-            handle->cal_factors->physical_max = strtol(curval,NULL,10);
-            log_info("Set new %s physical_max: %d",handle->axis_name,handle->cal_factors->physical_max);
+            handle->calibration.physical_max = strtol(curval,NULL,10);
+            log_info("Set new %s physical_max: %d",ui_handle->axis_name,handle->calibration.physical_max);
         }
         else if(0==strncmp(get_var_details_msg_label(),"physical_min\0",16))    {
-            handle->cal_factors->physical_min = strtol(curval,NULL,10);
-            log_info("Set new %s physical_min: %d",handle->axis_name,handle->cal_factors->physical_min);
+            handle->calibration.physical_min = strtol(curval,NULL,10);
+            log_info("Set new %s physical_min: %d",ui_handle->axis_name,handle->calibration.physical_min);
         }
         else if(0==strncmp(get_var_details_msg_label(),"zero\0",16))    {
-            handle->cal_factors->zero= strtol(curval,NULL,10);
-            log_info("Set new %s zero: %d",handle->axis_name,handle->cal_factors->zero);
+            handle->calibration.zero= strtol(curval,NULL,10);
+            log_info("Set new %s zero: %d",ui_handle->axis_name,handle->calibration.zero);
         }
         else if(0==strncmp(get_var_details_msg_label(),"filter_alpha\0",16))    {
-            handle->cal_factors->filter_alpha= strtof(curval,NULL);
-            log_info("Set new %s filter_alpha: %f",handle->axis_name,handle->cal_factors->filter_alpha);
+            handle->calibration.alpha= strtof(curval,NULL);
+            log_info("Set new %s filter_alpha: %f",ui_handle->axis_name,handle->calibration.alpha);
         }
         set_var_details_msg_num_value("\0");
         set_var_details_msg_box_num_hidden(true);
-        recalculate_calibration(handle->cal_factors);
+        recalculate_calibration(&handle->calibration);
         update_vars_details(handle);
     }
     set_var_details_msg_label(" \0");
@@ -338,7 +346,7 @@ void action_details_set_physical_max(lv_event_t * e)    {
         }
         set_var_details_msg_label("physical_max\0");
         char temp[16] = {0};
-        npf_snprintf(temp, 16, "%d", handle->cal_factors->physical_max);
+        npf_snprintf(temp, 16, "%d", handle->calibration.physical_max);
         set_var_details_msg_num_value(temp);
         set_var_details_msg_box_num_hidden(false);
     }
@@ -355,7 +363,7 @@ void action_details_set_physical_min(lv_event_t * e)    {
         }
         set_var_details_msg_label("physical_min\0");
         char temp[16] = {0};
-        npf_snprintf(temp, 16, "%d", handle->cal_factors->physical_min);
+        npf_snprintf(temp, 16, "%d", handle->calibration.physical_min);
         set_var_details_msg_num_value(temp);
         set_var_details_msg_box_num_hidden(false);
     }
@@ -372,7 +380,7 @@ void action_details_set_zero(lv_event_t * e)    {
         }
         set_var_details_msg_label("zero\0");
         char temp[16] = {0};
-        npf_snprintf(temp, 16, "%d", handle->cal_factors->zero);
+        npf_snprintf(temp, 16, "%d", handle->calibration.zero);
         set_var_details_msg_num_value(temp);
         set_var_details_msg_box_num_hidden(false);
     }
@@ -387,8 +395,8 @@ void action_details_set_reversed(lv_event_t * e)    {
             log_error("axis_handle_t pointer is NULL!");
             return;
         }
-        set_var_details_msg_label("is_reversed\0");
-        set_var_details_msg_bool_value(handle->cal_factors->is_reversed);
+        set_var_details_msg_label("is_inferred_zero\0");
+        set_var_details_msg_bool_value(handle->calibration.is_inferred_zero);
         set_var_details_msg_box_bool_hidden(false);
     }
 
@@ -417,7 +425,7 @@ void action_details_set_alpha(lv_event_t * e)   {
         }
         set_var_details_msg_label("filter_alpha\0");
         char temp[16] = {0};
-        npf_snprintf(temp, 16, "%f", handle->cal_factors->filter_alpha);
+        npf_snprintf(temp, 16, "%f", handle->calibration.alpha);
         set_var_details_msg_num_value(temp);
         set_var_details_msg_box_num_hidden(false);
     }
@@ -428,12 +436,13 @@ void action_details_set_stepper(lv_event_t * e) {
     lv_event_code_t event = lv_event_get_code(e);
 	if(event==LV_EVENT_VALUE_CHANGED) {
         axis_handle_t *handle = get_axis_handle(get_var_selected_axis());
+        ui_axis_handle_t *ui_handle = get_ui_axis_handle(get_var_selected_axis());
         if(handle == NULL)  {
             log_error("axis_handle_t pointer is NULL!");
             return;
         }
-        handle->stepper_enabled = get_var_details_stepper_is_enabled();
-        log_info("Set %s stepper to %s",handle->axis_name, handle->stepper_enabled ? "enabled" : "disabled"); 
+        handle->motor.master_enable = get_var_details_stepper_is_enabled();
+        log_info("Set %s stepper to %s",ui_handle->axis_name, handle->motor.master_enable ? "enabled" : "disabled"); 
     }
 }
 
@@ -441,16 +450,17 @@ void action_details_msg_box_false(lv_event_t * e)   {
     lv_event_code_t event = lv_event_get_code(e);
 	if(event==LV_EVENT_PRESSED) {
         axis_handle_t *handle = get_axis_handle(get_var_selected_axis());
+        ui_axis_handle_t *ui_handle = get_ui_axis_handle(get_var_selected_axis());
         if(handle == NULL)  {
             log_error("axis_handle_t pointer is NULL!");
             return;
         }
-        handle->cal_factors->is_symmetric = false;
-        recalculate_calibration(handle->cal_factors);
+        handle->calibration.is_symmetric = false;
+        recalculate_calibration(&handle->calibration);
         update_vars_details(handle);
         set_var_details_msg_box_bool_hidden(true);        
         set_var_details_msg_label(" \0");
-        log_info("Set %s is_symmetric to false", handle->axis_name);
+        log_info("Set %s is_symmetric to false", ui_handle->axis_name);
     }
 }
 
@@ -458,16 +468,17 @@ void action_details_msg_box_true(lv_event_t * e)    {
     lv_event_code_t event = lv_event_get_code(e);
 	if(event==LV_EVENT_PRESSED) {
         axis_handle_t *handle = get_axis_handle(get_var_selected_axis());
+        ui_axis_handle_t *ui_handle = get_ui_axis_handle(get_var_selected_axis());
         if(handle == NULL)  {
             log_error("axis_handle_t pointer is NULL!");
             return;
         }
-        handle->cal_factors->is_symmetric = true;
-        recalculate_calibration(handle->cal_factors);
+        handle->calibration.is_symmetric = true;
+        recalculate_calibration(&handle->calibration);
         update_vars_details(handle);
         set_var_details_msg_box_bool_hidden(true);        
         set_var_details_msg_label(" \0");
-        log_info("Set %s is_symmetric to true", handle->axis_name);
+        log_info("Set %s is_symmetric to true", ui_handle->axis_name);
     }
 
 }

@@ -41,6 +41,13 @@
 #include "logger.h"
 #include "input_filter.h"
 #include "dev_id_strings.h"
+
+#include "uart.h"
+#include "com_packet.h"
+#include "fifo.h"
+#include "lfs_conf.h"
+#include "w25qxx.h"
+#include "axis_control.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -73,8 +80,9 @@ volatile axis_calibration_factors_t thrust_cal = { .physical_max = 2047,
                                           .zero = 2045,
                                           .physical_range = 2047,
                                           .logical_range = 2047,
-                                          .step_size = 0,
-                                          .is_reversed = 0,
+                                          .step_size_pos = 0,
+                                          .step_size_neg = 0,
+                                          .is_inferred_zero = 0,
                                           .is_symmetric = 0 };
 volatile axis_calibration_factors_t pitch_cal = { .physical_max = 1023,
                                          .physical_min = -1023,
@@ -83,10 +91,11 @@ volatile axis_calibration_factors_t pitch_cal = { .physical_max = 1023,
                                          .zero = 0,
                                          .physical_range = 2047,
                                          .logical_range = 2047,
-                                         .step_size = 0.0f,
-                                         .is_reversed = 0,
+                                         .step_size_pos = 0.0f,
+                                         .step_size_neg = 0,
+                                         .is_inferred_zero = 0,
                                          .is_symmetric = 1,
-										 .filter_alpha = 0.3f };
+										 .alpha = 0.3f };
 volatile axis_calibration_factors_t roll_cal = { .physical_max = 1023,
                                         .physical_min = -1023,
                                         .logical_max = 1023,
@@ -94,8 +103,9 @@ volatile axis_calibration_factors_t roll_cal = { .physical_max = 1023,
                                         .zero = 0,
                                         .physical_range = 2047,
                                         .logical_range = 2047,
-                                        .step_size = 0,
-                                        .is_reversed = 0,
+                                        .step_size_pos = 0,
+                                        .step_size_neg = 0,
+                                        .is_inferred_zero = 0,
                                         .is_symmetric = 1 };
 volatile axis_calibration_factors_t yaw_cal = { .physical_max = 1023,
                                        .physical_min = -1023,
@@ -104,8 +114,9 @@ volatile axis_calibration_factors_t yaw_cal = { .physical_max = 1023,
                                        .zero = 0,
                                        .physical_range = 2047,
                                        .logical_range = 2047,
-                                       .step_size = 0,
-                                       .is_reversed = 0,
+                                       .step_size_pos = 0,
+                                       .step_size_neg = 0,
+                                       .is_inferred_zero = 0,
                                        .is_symmetric = 1 };
 
 lv_display_t *disp;
@@ -143,22 +154,22 @@ void axis_init()    {
     init_axis_handle(get_axis_handle(axis_pitch), axis_pitch, &pitch_cal);
     set_var_pitch_is_connected(true);
     set_var_pitch_axis_disabled(false);
-    input_filter_init(&pitch_filter, pitch_cal.filter_alpha);
+    input_filter_init(&pitch_filter, pitch_cal.alpha);
     recalculate_calibration(&pitch_cal);
     init_axis_handle(get_axis_handle(axis_roll), axis_roll, &roll_cal);
     set_var_roll_is_connected(true);
     set_var_roll_axis_disabled(false);
-    input_filter_init(&roll_filter, roll_cal.filter_alpha);
+    input_filter_init(&roll_filter, roll_cal.alpha);
     recalculate_calibration(&roll_cal);
     init_axis_handle(get_axis_handle(axis_thrust), axis_thrust, &thrust_cal);
     set_var_thrust_is_connected(true);
     set_var_thrust_axis_disabled(false);
-    input_filter_init(&thrust_filter, thrust_cal.filter_alpha);
+    input_filter_init(&thrust_filter, thrust_cal.alpha);
     recalculate_calibration(&thrust_cal);
     init_axis_handle(get_axis_handle(axis_yaw), axis_yaw, &yaw_cal);
     set_var_yaw_is_connected(true);
     set_var_yaw_axis_disabled(false);
-    input_filter_init(&yaw_filter, yaw_cal.filter_alpha);
+    input_filter_init(&yaw_filter, yaw_cal.alpha);
     recalculate_calibration(&yaw_cal);
 }
 

@@ -57,6 +57,7 @@ char pitch_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool pitch_is_connected = false;
 bool pitch_axis_disabled = true;
 axis_handle_t pitch;
+ui_axis_handle_t pitch_ui;
 const char* pitch_name = "pitch";
 
 volatile int32_t roll_axis_value;
@@ -64,6 +65,7 @@ char roll_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool roll_is_connected = false;
 bool roll_axis_disabled = true;
 axis_handle_t roll;
+ui_axis_handle_t roll_ui;
 const char* roll_name = "roll";
 
 volatile int32_t yaw_axis_value;
@@ -71,6 +73,7 @@ char yaw_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool yaw_is_connected = false;
 bool yaw_axis_disabled = true;
 axis_handle_t yaw;
+ui_axis_handle_t yaw_ui;
 const char* yaw_name= "yaw";
 
 volatile int32_t thrust_axis_value;
@@ -78,6 +81,7 @@ char thrust_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool thrust_is_connected = false;
 bool thrust_axis_disabled = true;
 axis_handle_t thrust;
+ui_axis_handle_t thrust_ui;
 const char* thrust_name = "thrust";
 
 /*
@@ -96,7 +100,7 @@ uart_dropdown_t discostick_bus_uart = { .label = UART3_LABEL,
  *  Calibration screen globals
  *
  */
-char* calibration_scr_instructions = (char*)&default_instruction;           
+const char* calibration_scr_instructions = (char*)&default_instruction;           
 bool calibration_save_btn_disabled = true;
 bool calibration_spinner_hidden = false;
 int32_t calibration_first_value = 0;
@@ -116,7 +120,7 @@ char calibration_zero_label[AXIS_LABEL_LEN] = {0};
  */
 
 
-char details_is_reversed_label[AXIS_LABEL_LEN] = "FALSE\0";
+char details_is_inferred_zero_label[AXIS_LABEL_LEN] = "FALSE\0";
 char details_is_symmetric_label[AXIS_LABEL_LEN] = "TRUE\0";
 char details_physical_max_label[AXIS_LABEL_LEN] = "0\0";
 char details_physical_min_label[AXIS_LABEL_LEN] = "0\0";
@@ -125,7 +129,8 @@ char details_logical_max_label[AXIS_LABEL_LEN] = "0\0";
 char details_logical_min_label[AXIS_LABEL_LEN] = "0\0";
 char details_logical_range_label[AXIS_LABEL_LEN] = "0\0";
 char details_zero_label[AXIS_LABEL_LEN] = "0\0";
-char details_step_size_label[AXIS_LABEL_LEN] = "0\0";
+char details_step_size_pos_label[AXIS_LABEL_LEN] = "0\0";
+char details_step_size_neg_label[AXIS_LABEL_LEN] = "0\0";
 char details_filter_alpha_label[AXIS_LABEL_LEN] = "0\0";
 char details_msg_label[AXIS_LABEL_LEN] = "0\0";
 char details_msg_num_value[AXIS_LABEL_LEN] = "0\0";
@@ -143,7 +148,7 @@ int32_t get_var_thrust_axis_value() {
 
 void set_var_thrust_axis_value(int32_t value) {
 	thrust_axis_value = value;
-    thrust.axis_value = value;
+    thrust_ui.axis_value = value;
 	char buf[AXIS_LABEL_LEN] = { '\0' };
 	(void) npf_snprintf(buf, sizeof(buf), "%ld", value);
 	set_var_thrust_axis_label_value(buf);
@@ -185,7 +190,7 @@ int32_t get_var_pitch_axis_value() {
 
 void set_var_pitch_axis_value(int32_t value) {
 	pitch_axis_value = value;
-    pitch.axis_value = value;
+    pitch_ui.axis_value = value;
 	char buf[AXIS_LABEL_LEN] = { '\0' };
 	(void) npf_snprintf(buf, sizeof(buf), "%ld", value);
 	set_var_pitch_axis_label_value(buf);
@@ -227,7 +232,7 @@ int32_t get_var_roll_axis_value() {
 
 void set_var_roll_axis_value(int32_t value) {
 	roll_axis_value = value;
-    roll.axis_value = value;
+    roll_ui.axis_value = value;
 	char buf[AXIS_LABEL_LEN] = { '\0' };
 	(void) npf_snprintf(buf, sizeof(buf), "%ld", value);
 	set_var_roll_axis_label_value(buf);
@@ -268,7 +273,7 @@ int32_t get_var_yaw_axis_value() {
 
 void set_var_yaw_axis_value(int32_t value) {
 	yaw_axis_value = value;
-    yaw.axis_value = value;
+    yaw_ui.axis_value = value;
 	char buf[AXIS_LABEL_LEN] = { '\0' };
 	(void) npf_snprintf(buf, sizeof(buf), "%ld", value);
 	set_var_yaw_axis_label_value(buf);
@@ -545,74 +550,103 @@ axis_handle_t* get_axis_handle(axis_t value)    {
     return ret;
 }
 
+ui_axis_handle_t* get_ui_axis_handle(axis_t value)    {
+
+    ui_axis_handle_t* ret;
+
+    switch (value) {
+        case axis_pitch:
+            ret = &pitch_ui;
+            break;
+        case axis_roll:
+            ret = &roll_ui;
+            break;
+        case axis_yaw:
+            ret = &yaw_ui;
+            break;
+        case axis_thrust:
+            ret = &thrust_ui;
+            break;
+        default:
+            ret = NULL;
+            break;
+    }
+    return ret;
+}
+
 void init_axis_handle(axis_handle_t* handle, axis_t axis, axis_calibration_factors_t* cal)    {
+    ui_axis_handle_t* ui_handle = get_ui_axis_handle(axis);
     switch(axis)    {
         case axis_pitch:
             handle->axis = axis;
-            handle->axis_name = pitch_name;
-            handle->axis_value = 0;
-            handle->value_label = (char*)&default_instruction;
-            handle->instructions = &pitch_instructions;
-            handle->instructions->current_step = 0;
-            handle->instructions->step_one_len = strlen(handle->instructions->step_one);
-            handle->instructions->step_two_len = strlen(handle->instructions->step_two);
-            handle->instructions->step_three_len = strlen(handle->instructions->complete);
-            handle->instructions->complete_len = strlen(handle->instructions->complete);
+            ui_handle->axis = axis;
+            ui_handle->axis_name = pitch_name;
+            ui_handle->axis_value = 0;
+            ui_handle->value_label = (char*)&default_instruction;
+            ui_handle->instructions = &pitch_instructions;
+            ui_handle->instructions->current_step = 0;
+            ui_handle->instructions->step_one_len = strlen(ui_handle->instructions->step_one);
+            ui_handle->instructions->step_two_len = strlen(ui_handle->instructions->step_two);
+            ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
+            ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
             handle->is_connected = false;
-            handle->cal_factors = cal;
+            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         case axis_roll:
             handle->axis = axis;
-            handle->axis_name = roll_name;
-            handle->axis_value = 0;
-            handle->value_label = (char*)&default_instruction;
-            handle->instructions = &pitch_instructions;
-            handle->instructions->current_step = 0;
-            handle->instructions->step_one_len = strlen(handle->instructions->step_one);
-            handle->instructions->step_two_len = strlen(handle->instructions->step_two);
-            handle->instructions->step_three_len = strlen(handle->instructions->complete);
-            handle->instructions->complete_len = strlen(handle->instructions->complete);
-            handle->is_connected = false;
-            handle->cal_factors = cal;
+            ui_handle->axis = axis;
+            ui_handle->axis_name = roll_name;
+            ui_handle->axis_value = 0;
+            ui_handle->value_label = (char*)&default_instruction;
+            ui_handle->instructions = &roll_instructions;
+            ui_handle->instructions->current_step = 0;
+            ui_handle->instructions->step_one_len = strlen(ui_handle->instructions->step_one);
+            ui_handle->instructions->step_two_len = strlen(ui_handle->instructions->step_two);
+            ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
+            ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
+            ui_handle->is_connected = false;
+            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         case axis_yaw:
             handle->axis = axis;
-            handle->axis_name = yaw_name;
-            handle->axis_value = 0;
-            handle->value_label = (char*)&default_instruction;
-            handle->instructions = &pitch_instructions;
-            handle->instructions->current_step = 0;
-            handle->instructions->step_one_len = strlen(handle->instructions->step_one);
-            handle->instructions->step_two_len = strlen(handle->instructions->step_two);
-            handle->instructions->step_three_len = strlen(handle->instructions->complete);
-            handle->instructions->complete_len = strlen(handle->instructions->complete);
-            handle->is_connected = false;
-            handle->cal_factors = cal;
+            ui_handle->axis = axis;
+            ui_handle->axis_name = yaw_name;
+            ui_handle->axis_value = 0;
+            ui_handle->value_label = (char*)&default_instruction;
+            ui_handle->instructions = &yaw_instructions;
+            ui_handle->instructions->current_step = 0;
+            ui_handle->instructions->step_one_len = strlen(ui_handle->instructions->step_one);
+            ui_handle->instructions->step_two_len = strlen(ui_handle->instructions->step_two);
+            ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
+            ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
+            ui_handle->is_connected = false;
+            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         case axis_thrust:
             handle->axis = axis;
-            handle->axis_name = thrust_name;
-            handle->axis_value = 0;
-            handle->value_label = (char*)&default_instruction;
-            handle->instructions = &pitch_instructions;
-            handle->instructions->current_step = 0;
-            handle->instructions->step_one_len = strlen(handle->instructions->step_one);
-            handle->instructions->step_two_len = strlen(handle->instructions->step_two);
-            handle->instructions->step_three_len = strlen(handle->instructions->complete);
-            handle->instructions->complete_len = strlen(handle->instructions->complete);
-            handle->is_connected = false;
-            handle->cal_factors = cal;
+            ui_handle->axis = axis;
+            ui_handle->axis_name = thrust_name;
+            ui_handle->axis_value = 0;
+            ui_handle->value_label = (char*)&default_instruction;
+            ui_handle->instructions = &thrust_instructions;
+            ui_handle->instructions->current_step = 0;
+            ui_handle->instructions->step_one_len = strlen(ui_handle->instructions->step_one);
+            ui_handle->instructions->step_two_len = strlen(ui_handle->instructions->step_two);
+            ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
+            ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
+            ui_handle->is_connected = false;
+            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         default:
             break;
     }
 }
-const char *get_var_details_is_reversed_label() {
-    return details_is_reversed_label;
+const char *get_var_details_is_inferred_zero_label() {
+    return details_is_inferred_zero_label;
 }
 
-void set_var_details_is_reversed_label(const char *value)   {
-    snprintf(details_is_reversed_label,AXIS_LABEL_LEN, "%s", value);
+void set_var_details_is_inferred_zero_label(const char *value)   {
+    npf_snprintf(details_is_inferred_zero_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_is_symmetric_label()    {
@@ -620,7 +654,7 @@ const char *get_var_details_is_symmetric_label()    {
 }
 
 void set_var_details_is_symmetric_label(const char *value)  {
-    snprintf(details_is_symmetric_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_is_symmetric_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_physical_max_label()    {
@@ -628,7 +662,7 @@ const char *get_var_details_physical_max_label()    {
 }
 
 void set_var_details_physical_max_label(const char *value)  {
-    snprintf(details_physical_max_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_physical_max_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_physical_min_label()    {
@@ -636,7 +670,7 @@ const char *get_var_details_physical_min_label()    {
 }
 
 void set_var_details_physical_min_label(const char *value)  {
-    snprintf(details_physical_min_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_physical_min_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_physical_range_label()  {
@@ -644,7 +678,7 @@ const char *get_var_details_physical_range_label()  {
 }
 
 void set_var_details_physical_range_label(const char *value)    {
-    snprintf(details_physical_range_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_physical_range_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_logical_max_label() {
@@ -652,7 +686,7 @@ const char *get_var_details_logical_max_label() {
 }
 
 void set_var_details_logical_max_label(const char *value)   {
-    snprintf(details_logical_max_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_logical_max_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_logical_min_label() {
@@ -660,7 +694,7 @@ const char *get_var_details_logical_min_label() {
 }
 
 void set_var_details_logical_min_label(const char *value)   {
-    snprintf(details_logical_min_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_logical_min_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_logical_range_label()   {
@@ -668,7 +702,7 @@ const char *get_var_details_logical_range_label()   {
 }
 
 void set_var_details_logical_range_label(const char *value) {
-    snprintf(details_logical_range_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_logical_range_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_zero_label()    {
@@ -676,15 +710,23 @@ const char *get_var_details_zero_label()    {
 }
 
 void set_var_details_zero_label(const char *value)  {
-    snprintf(details_zero_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_zero_label,AXIS_LABEL_LEN, "%s", value);
 }
 
-const char *get_var_details_step_size_label()   {
-    return details_step_size_label;
+const char *get_var_details_step_size_pos_label()   {
+    return details_step_size_pos_label;
 }
 
-void set_var_details_step_size_label(const char *value) {
-    snprintf(details_step_size_label,AXIS_LABEL_LEN, "%s", value);
+void set_var_details_step_size_pos_label(const char *value) {
+    npf_snprintf(details_step_size_pos_label,AXIS_LABEL_LEN, "%s", value);
+}
+
+const char *get_var_details_step_size_neg_label()   {
+    return details_step_size_neg_label;
+}
+
+void set_var_details_step_size_neg_label(const char *value) {
+    npf_snprintf(details_step_size_neg_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_filter_alpha_label()    {
@@ -692,7 +734,7 @@ const char *get_var_details_filter_alpha_label()    {
 }
 
 void set_var_details_filter_alpha_label(const char *value)  {
-    snprintf(details_filter_alpha_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_filter_alpha_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 const char *get_var_details_msg_label() {
@@ -700,7 +742,7 @@ const char *get_var_details_msg_label() {
 }
 
 void set_var_details_msg_label(const char *value)   {
-    snprintf(details_msg_label,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_msg_label,AXIS_LABEL_LEN, "%s", value);
 }
 
 bool get_var_details_msg_bool_value()   {
@@ -716,7 +758,7 @@ const char *get_var_details_msg_num_value() {
 }
 
 void set_var_details_msg_num_value(const char *value)   {
-    snprintf(details_msg_num_value,AXIS_LABEL_LEN, "%s", value);
+    npf_snprintf(details_msg_num_value,AXIS_LABEL_LEN, "%s", value);
 }
 
 bool get_var_details_msg_box_bool_hidden()  {
@@ -748,19 +790,20 @@ void set_vars_details_preload(axis_handle_t* handle)   {
        log_error("axis_handle_t pointer is NULL!");
        return;
    }
-   npf_snprintf(details_physical_max_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->physical_max);
-   npf_snprintf(details_physical_min_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->physical_min);
-   npf_snprintf(details_physical_range_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->physical_range);
-   npf_snprintf(details_logical_max_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->logical_max);
-   npf_snprintf(details_logical_min_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->logical_min);
-   npf_snprintf(details_logical_range_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->logical_range);
-   npf_snprintf(details_zero_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->zero);
-   npf_snprintf(details_filter_alpha_label,AXIS_LABEL_LEN,"%f",handle->cal_factors->filter_alpha);
-   npf_snprintf(details_step_size_label,AXIS_LABEL_LEN,"%f",handle->cal_factors->step_size);
+   npf_snprintf(details_physical_max_label,AXIS_LABEL_LEN,"%d",handle->calibration.physical_max);
+   npf_snprintf(details_physical_min_label,AXIS_LABEL_LEN,"%d",handle->calibration.physical_min);
+   npf_snprintf(details_physical_range_label,AXIS_LABEL_LEN,"%d",handle->calibration.physical_range);
+   npf_snprintf(details_logical_max_label,AXIS_LABEL_LEN,"%d",handle->calibration.logical_max);
+   npf_snprintf(details_logical_min_label,AXIS_LABEL_LEN,"%d",handle->calibration.logical_min);
+   npf_snprintf(details_logical_range_label,AXIS_LABEL_LEN,"%d",handle->calibration.logical_range);
+   npf_snprintf(details_zero_label,AXIS_LABEL_LEN,"%d",handle->calibration.zero);
+   npf_snprintf(details_filter_alpha_label,AXIS_LABEL_LEN,"%f",handle->calibration.alpha);
+   npf_snprintf(details_step_size_pos_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_pos);
+   npf_snprintf(details_step_size_neg_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_neg);
    
-   npf_snprintf(details_is_symmetric_label,AXIS_LABEL_LEN,"%s",handle->cal_factors->is_symmetric ? "TRUE\0" : "FALSE\0");
-   npf_snprintf(details_is_reversed_label,AXIS_LABEL_LEN,"%s",handle->cal_factors->is_reversed ? "TRUE\0" : "FALSE\0");
-   details_stepper_enabled = handle->stepper_enabled;
+   npf_snprintf(details_is_symmetric_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_symmetric ? "TRUE\0" : "FALSE\0");
+   npf_snprintf(details_is_inferred_zero_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_inferred_zero ? "TRUE\0" : "FALSE\0");
+   details_stepper_enabled = handle->motor.master_enable;
    
 }
 
@@ -774,8 +817,9 @@ void set_vars_details_unload(void)   {
    memset(details_zero_label, 0, AXIS_LABEL_LEN); 
    memset(details_filter_alpha_label, 0, AXIS_LABEL_LEN); 
    memset(details_is_symmetric_label, 0, AXIS_LABEL_LEN); 
-   memset(details_is_reversed_label, 0, AXIS_LABEL_LEN); 
-   memset(details_step_size_label, 0, AXIS_LABEL_LEN); 
+   memset(details_is_inferred_zero_label, 0, AXIS_LABEL_LEN); 
+   memset(details_step_size_pos_label, 0, AXIS_LABEL_LEN); 
+   memset(details_step_size_neg_label, 0, AXIS_LABEL_LEN); 
 }
 
 void update_vars_details(axis_handle_t* handle)  {
@@ -783,18 +827,19 @@ void update_vars_details(axis_handle_t* handle)  {
        log_error("axis_handle_t pointer is NULL!");
        return;
    }
-   npf_snprintf(details_physical_max_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->physical_max);
-   npf_snprintf(details_physical_min_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->physical_min);
-   npf_snprintf(details_physical_range_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->physical_range);
-   npf_snprintf(details_logical_max_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->logical_max);
-   npf_snprintf(details_logical_min_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->logical_min);
-   npf_snprintf(details_logical_range_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->logical_range);
-   npf_snprintf(details_zero_label,AXIS_LABEL_LEN,"%ld",handle->cal_factors->zero);
-   npf_snprintf(details_filter_alpha_label,AXIS_LABEL_LEN,"%f",handle->cal_factors->filter_alpha);
-   npf_snprintf(details_step_size_label,AXIS_LABEL_LEN,"%f",handle->cal_factors->step_size);
+   npf_snprintf(details_physical_max_label,AXIS_LABEL_LEN,"%d",handle->calibration.physical_max);
+   npf_snprintf(details_physical_min_label,AXIS_LABEL_LEN,"%d",handle->calibration.physical_min);
+   npf_snprintf(details_physical_range_label,AXIS_LABEL_LEN,"%d",handle->calibration.physical_range);
+   npf_snprintf(details_logical_max_label,AXIS_LABEL_LEN,"%d",handle->calibration.logical_max);
+   npf_snprintf(details_logical_min_label,AXIS_LABEL_LEN,"%d",handle->calibration.logical_min);
+   npf_snprintf(details_logical_range_label,AXIS_LABEL_LEN,"%d",handle->calibration.logical_range);
+   npf_snprintf(details_zero_label,AXIS_LABEL_LEN,"%d",handle->calibration.zero);
+   npf_snprintf(details_filter_alpha_label,AXIS_LABEL_LEN,"%f",handle->calibration.alpha);
+   npf_snprintf(details_step_size_pos_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_pos);
+   npf_snprintf(details_step_size_neg_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_neg);
    
-   npf_snprintf(details_is_symmetric_label,AXIS_LABEL_LEN,"%s",handle->cal_factors->is_symmetric ? "TRUE\0" : "FALSE\0");
-   npf_snprintf(details_is_reversed_label,AXIS_LABEL_LEN,"%s",handle->cal_factors->is_reversed ? "TRUE\0" : "FALSE\0");
-   details_stepper_enabled = handle->stepper_enabled;
+   npf_snprintf(details_is_symmetric_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_symmetric ? "TRUE\0" : "FALSE\0");
+   npf_snprintf(details_is_inferred_zero_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_inferred_zero ? "TRUE\0" : "FALSE\0");
+   details_stepper_enabled = handle->motor.master_enable;
 
 }
