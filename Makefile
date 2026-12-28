@@ -51,6 +51,9 @@ Core/Src/syscalls.c \
 Core/Src/usart.c \
 Core/Src/crc.c \
 Core/Src/tim.c \
+Core/Src/display.c \
+Core/Src/comms.c \
+Core/Src/ts.c \
 Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rcc.c \
 Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rcc_ex.c \
 Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_flash.c \
@@ -98,7 +101,6 @@ Drivers/discostick_common/Src/uart.c \
 Drivers/discostick_common/Src/w25qxx.c \
 Drivers/discostick_common/3rd_party/littlefs/lfs.c \
 Drivers/discostick_common/3rd_party/littlefs/lfs_util.c \
-Drivers/discostick_common/3rd_party/littlefs/lfs_util.c \
 Drivers/ft6336u/ft6336.c \
 Drivers/ft6336u/ft6336_reg.c \
 Drivers/ui/actions.c \
@@ -130,8 +132,11 @@ ASMM_SOURCES += $(ASRCS)
 # binaries
 #######################################
 PREFIX = arm-none-eabi-
+GCC_PATH ?= $(HOME)/.local/opt/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi/bin
+
 # The gcc compiler bin path can be either defined in make command via GCC_PATH variable (> make GCC_PATH=xxx)
 # either it can be added to the PATH environment variable.
+
 ifdef GCC_PATH
 CC = $(GCC_PATH)/$(PREFIX)gcc
 AS = $(GCC_PATH)/$(PREFIX)gcc -x assembler-with-cpp
@@ -185,6 +190,7 @@ C_INCLUDES =  \
 -IDrivers/CMSIS/Include \
 -IDrivers \
 -IDrivers/ui \
+-IDrivers/ft6336u \
 -IDrivers/discostick_common \
 -IDrivers/discostick_common/Inc \
 -IDrivers/discostick_common/3rd_party/littlefs \
@@ -217,7 +223,6 @@ LIBS = -lc -lm -lnosys
 LIBDIR = 
 LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections
 
-$(info ASM_SOURCES = $(ASM_SOURCES))
 all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET).bin
 
 

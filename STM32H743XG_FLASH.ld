@@ -81,13 +81,13 @@ SECTIONS
     . = ALIGN(4);
   } >FLASH
   
-  .ram_d2 :
+  .ram_d2 (NOLOAD) :
   {
     *(.ram_d2)
     *(.ram_d2*)
   } >RAM_D2
 
-  .ram_d3 :
+  .ram_d3 (NOLOAD) :
   {
     *(.ram_d3)
     *(.ram_d3*)
