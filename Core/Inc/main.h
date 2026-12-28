@@ -46,7 +46,7 @@ extern "C" {
 
 /* Exported macro ------------------------------------------------------------*/
 /* USER CODE BEGIN EM */
-#ifdef USE_HALL_ERRORHANDLER
+#ifdef USE_HAL_ERRORHANDLER
 /* USER CODE END EM */
 
 /* Exported functions prototypes ---------------------------------------------*/
@@ -64,6 +64,8 @@ void Error_Handler(void);
 #define BTN_K1_EXTI_IRQn EXTI3_IRQn
 #define LED_1_Pin GPIO_PIN_1
 #define LED_1_GPIO_Port GPIOA
+#define RS232_EN_Pin GPIO_PIN_0
+#define RS232_EN_GPIO_Port GPIOB
 #define FLASH_CLK_Pin GPIO_PIN_2
 #define FLASH_CLK_GPIO_Port GPIOB
 #define LCD_CS_Pin GPIO_PIN_12
@@ -92,8 +94,8 @@ void Error_Handler(void);
 #define CTP_RST_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
-
 /* USER CODE END Private defines */
+#define RX_BUFFER_SIZE 1024
 
 #ifdef __cplusplus
 }

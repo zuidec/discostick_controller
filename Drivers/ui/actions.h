@@ -17,7 +17,7 @@ extern void action_details_msg_box_cancel(lv_event_t * e);
 extern void action_details_msg_box_submit(lv_event_t * e);
 extern void action_details_set_physical_max(lv_event_t * e);
 extern void action_details_set_physical_min(lv_event_t * e);
-extern void action_details_set_reversed(lv_event_t * e);
+extern void action_details_set_inferred_zero(lv_event_t * e);
 extern void action_details_set_symmetric(lv_event_t * e);
 extern void action_details_set_alpha(lv_event_t * e);
 extern void action_details_set_stepper(lv_event_t * e);

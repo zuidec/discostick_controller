@@ -35,7 +35,12 @@ static disp_cmds_t disp_cmds = { .caset = 0x2A,
  */
 extern SPI_HandleTypeDef hspi2;
 static lv_display_t *lcd_disp;
-static volatile int lcd_bus_busy = 0;
+static volatile struct {
+	bool     busy;
+	uint32_t dma_start_fail_count;
+	uint32_t error_count;
+	uint32_t last_error_code;
+} lcd_spi = {0};
 __attribute__((section(".ram_d2")))   static volatile uint8_t buf1[FB_SIZE] __attribute__((aligned(16)));
 __attribute__((section(".ram_d3")))   static volatile uint8_t buf2[FB_SIZE] __attribute__((aligned(16)));
 
@@ -165,7 +170,7 @@ static void disp_send_cmd(lv_display_t *disp, const uint8_t *cmd,
                           size_t cmd_size, const uint8_t *param,
                           size_t param_size) {
 	LV_UNUSED(disp);
-	while (lcd_bus_busy) {
+	while (lcd_spi.busy) {
 		;;
 	}
 	/* Set the SPI in 8-bit mode */
@@ -186,7 +191,7 @@ static void disp_send_cmd(lv_display_t *disp, const uint8_t *cmd,
 }
 
 static void disp_send_cmd_byte(const uint8_t *cmd) {
-	while (lcd_bus_busy) {
+	while (lcd_spi.busy) {
 		;;
 	}
 	/* Set the SPI in 8-bit mode */
@@ -204,7 +209,7 @@ static void disp_send_cmd_byte(const uint8_t *cmd) {
 static void disp_send_color(lv_display_t *disp, const uint8_t *cmd,
                             size_t cmd_size, uint8_t *param, size_t param_size) {
 	LV_UNUSED(disp);
-	while (lcd_bus_busy) {
+	while (lcd_spi.busy) {
 		;; /* wait until previous transfer is finished */
 	}
 
@@ -218,7 +223,7 @@ static void disp_send_color(lv_display_t *disp, const uint8_t *cmd,
 		/* Set the SPI in 16-bit mode to match endianness */
 		hspi2.Init.DataSize = SPI_DATASIZE_16BIT;
 		HAL_SPI_Init(&hspi2);
-		lcd_bus_busy = 1;
+		lcd_spi.busy = 1;
 		//SCB_CleanInvalidateDCache();
 		uint32_t tx_size = param_size / 2;
 		if (tx_size > UINT16_MAX) {
@@ -227,7 +232,9 @@ static void disp_send_color(lv_display_t *disp, const uint8_t *cmd,
 		HAL_StatusTypeDef res = HAL_SPI_Transmit_DMA(&hspi2, param,
 		                                             (uint16_t) tx_size);
 		if (HAL_OK != res) {
-			log_error("SPI transmit failed in disp_send_color with HAL error: %s", get_hal_error_string(res));
+			lcd_spi.dma_start_fail_count++;
+			lcd_spi.busy = 0;
+			lv_display_flush_ready(lcd_disp);
 		}
 		/* NOTE: CS will be reset in the transfer ready callback */
 	}
@@ -266,12 +273,12 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 #else
 void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 
-	while (lcd_bus_busy) {
+	while (lcd_spi.busy) {
 		;;
 	}
 
 
-	lcd_bus_busy = 1;
+	lcd_spi.busy = 1;
 	uint16_t w = area->x2 - area->x1+1;
 	uint16_t h = area->y2 - area->y1+1;
 	uint16_t size = h * w;
@@ -321,10 +328,17 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 	        == HAL_OK) {
 		disp_set_rs_data();
 		//SCB_CleanInvalidateDCache();
-		HAL_SPI_Transmit_DMA(&hspi2, (uint8_t*)px_map, size);
+		HAL_StatusTypeDef res = HAL_SPI_Transmit_DMA(&hspi2, (uint8_t*)px_map, size);
+		if (HAL_OK != res) {
+			lcd_spi.dma_start_fail_count++;
+			lcd_spi.busy = 0;
+			lv_display_flush_ready(display);
+		}
 	}
 	else	{
 		log_warning("Error in SPI transmit in %s at line: %d",__FILE__,__LINE__);
+		lcd_spi.busy = 0;
+		lv_display_flush_ready(display);
 	}
 	/* IMPORTANT!!!
 	 * Inform LVGL that flushing is complete so buffer can be modified again. */
@@ -351,10 +365,27 @@ void touch_read(lv_indev_t *dev, lv_indev_data_t *data) {
 
 void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi) {
 	if (hspi == &hspi2) {
-		lcd_bus_busy = 0;
+		lcd_spi.busy = 0;
 		//disp_cs_disable();
 		lv_display_flush_ready(lcd_disp);
 	}
+}
+
+void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi) {
+	if (hspi == &hspi2) {
+		lcd_spi.error_count++;
+		lcd_spi.last_error_code = hspi->ErrorCode;
+		lcd_spi.busy = 0;
+		lv_display_flush_ready(lcd_disp);
+	}
+}
+
+disp_spi_error_stats_t disp_get_spi_error_stats(void) {
+	disp_spi_error_stats_t stats;
+	stats.dma_start_fail_count = lcd_spi.dma_start_fail_count;
+	stats.error_count          = lcd_spi.error_count;
+	stats.last_error_code      = lcd_spi.last_error_code;
+	return stats;
 }
 
 //void dma2d_tx_cplt(DMA2D_HandleTypeDef *dma2d) {

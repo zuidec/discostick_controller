@@ -56,7 +56,7 @@ volatile int32_t pitch_axis_value;
 char pitch_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool pitch_is_connected = false;
 bool pitch_axis_disabled = true;
-axis_handle_t pitch;
+extern axis_handle_t pitch;
 ui_axis_handle_t pitch_ui;
 const char* pitch_name = "pitch";
 
@@ -64,7 +64,7 @@ volatile int32_t roll_axis_value;
 char roll_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool roll_is_connected = false;
 bool roll_axis_disabled = true;
-axis_handle_t roll;
+extern axis_handle_t roll;
 ui_axis_handle_t roll_ui;
 const char* roll_name = "roll";
 
@@ -72,7 +72,7 @@ volatile int32_t yaw_axis_value;
 char yaw_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool yaw_is_connected = false;
 bool yaw_axis_disabled = true;
-axis_handle_t yaw;
+extern axis_handle_t yaw;
 ui_axis_handle_t yaw_ui;
 const char* yaw_name= "yaw";
 
@@ -80,7 +80,7 @@ volatile int32_t thrust_axis_value;
 char thrust_axis_label_value[AXIS_LABEL_LEN] = { 0 };
 bool thrust_is_connected = false;
 bool thrust_axis_disabled = true;
-axis_handle_t thrust;
+extern axis_handle_t thrust;
 ui_axis_handle_t thrust_ui;
 const char* thrust_name = "thrust";
 
@@ -574,7 +574,7 @@ ui_axis_handle_t* get_ui_axis_handle(axis_t value)    {
     return ret;
 }
 
-void init_axis_handle(axis_handle_t* handle, axis_t axis, axis_calibration_factors_t* cal)    {
+void init_axis_handle(axis_handle_t* handle, axis_t axis)    {
     ui_axis_handle_t* ui_handle = get_ui_axis_handle(axis);
     switch(axis)    {
         case axis_pitch:
@@ -590,7 +590,6 @@ void init_axis_handle(axis_handle_t* handle, axis_t axis, axis_calibration_facto
             ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
             ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
             handle->is_connected = false;
-            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         case axis_roll:
             handle->axis = axis;
@@ -605,7 +604,6 @@ void init_axis_handle(axis_handle_t* handle, axis_t axis, axis_calibration_facto
             ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
             ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
             ui_handle->is_connected = false;
-            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         case axis_yaw:
             handle->axis = axis;
@@ -620,7 +618,6 @@ void init_axis_handle(axis_handle_t* handle, axis_t axis, axis_calibration_facto
             ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
             ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
             ui_handle->is_connected = false;
-            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         case axis_thrust:
             handle->axis = axis;
@@ -635,7 +632,6 @@ void init_axis_handle(axis_handle_t* handle, axis_t axis, axis_calibration_facto
             ui_handle->instructions->step_three_len = strlen(ui_handle->instructions->complete);
             ui_handle->instructions->complete_len = strlen(ui_handle->instructions->complete);
             ui_handle->is_connected = false;
-            set_calibration(&handle->calibration, (uint8_t*)cal, sizeof(axis_calibration_factors_t));
             break;
         default:
             break;
@@ -800,11 +796,11 @@ void set_vars_details_preload(axis_handle_t* handle)   {
    npf_snprintf(details_filter_alpha_label,AXIS_LABEL_LEN,"%f",handle->calibration.alpha);
    npf_snprintf(details_step_size_pos_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_pos);
    npf_snprintf(details_step_size_neg_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_neg);
-   
+
    npf_snprintf(details_is_symmetric_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_symmetric ? "TRUE\0" : "FALSE\0");
    npf_snprintf(details_is_inferred_zero_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_inferred_zero ? "TRUE\0" : "FALSE\0");
    details_stepper_enabled = handle->motor.master_enable;
-   
+
 }
 
 void set_vars_details_unload(void)   {
@@ -837,7 +833,7 @@ void update_vars_details(axis_handle_t* handle)  {
    npf_snprintf(details_filter_alpha_label,AXIS_LABEL_LEN,"%f",handle->calibration.alpha);
    npf_snprintf(details_step_size_pos_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_pos);
    npf_snprintf(details_step_size_neg_label,AXIS_LABEL_LEN,"%f",handle->calibration.step_size_neg);
-   
+
    npf_snprintf(details_is_symmetric_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_symmetric ? "TRUE\0" : "FALSE\0");
    npf_snprintf(details_is_inferred_zero_label,AXIS_LABEL_LEN,"%s",handle->calibration.is_inferred_zero ? "TRUE\0" : "FALSE\0");
    details_stepper_enabled = handle->motor.master_enable;

@@ -4,10 +4,10 @@
 #include "actions.h"
 #include "vars.h"
 #include "ui_types.h"
+#include "nanoprintf.h"
 #include "logger.h"
 #include "axis_control.h"
 #include "comms.h"
-#include "nanoprintf.h"
 #include "screens.h"
 #include "lvgl/lvgl.h"
 
@@ -46,7 +46,7 @@ void action_load_screen_main(lv_event_t * e)    {
 #define CYCLIC_BOX_WIDTH (int32_t)(20)
 #define CYCLIC_BOX_X_BASE (int32_t)(153)
 #define CYCLIC_BOX_Y_BASE (int32_t)(170)
-const float cyc_box_step_size = (AXIS_LINE_LENGTH - CYCLIC_BOX_WIDTH) / 2046.0f;
+const float cyc_box_step_size = (AXIS_LINE_LENGTH - CYCLIC_BOX_WIDTH) / 2048.0f;
 
 static void calibration_preload(axis_t cur_axis)    {
     ui_axis_handle_t *handle = get_ui_axis_handle(cur_axis);
@@ -246,7 +246,7 @@ void action_calibration_save(lv_event_t * e)    {
             return;
         }
         recalculate_calibration(&handle->calibration);
-        upload_calibration_factors(handle); 
+        upload_calibration_factors(handle);
         set_var_selected_axis(axis_none);
         set_var_calibration_first_value(0);
         set_var_calibration_second_value(0);
@@ -387,7 +387,7 @@ void action_details_set_zero(lv_event_t * e)    {
 
 }
 
-void action_details_set_reversed(lv_event_t * e)    {
+void action_details_set_inferred_zero(lv_event_t * e)    {
     lv_event_code_t event = lv_event_get_code(e);
 	if(event==LV_EVENT_PRESSED) {
         axis_handle_t *handle = get_axis_handle(get_var_selected_axis());

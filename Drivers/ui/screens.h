@@ -50,7 +50,6 @@ typedef struct _objects_t {
     lv_obj_t *page_banner_label_2;
     lv_obj_t *cyclic_box;
     lv_obj_t *obj22;
-    lv_obj_t *d_is_reversed_label;
     lv_obj_t *d_physical_range_label;
     lv_obj_t *d_logical_max_label;
     lv_obj_t *d_logical_range_label;
@@ -78,6 +77,7 @@ typedef struct _objects_t {
     lv_obj_t *obj26__obj7;
     lv_obj_t *obj26__obj8;
     lv_obj_t *obj26__obj9;
+    lv_obj_t *d_is_inferred_zero_label;
     lv_obj_t *obj27;
     lv_obj_t *obj28;
     lv_obj_t *page_banner_btn_4;
@@ -105,7 +105,7 @@ enum ScreensEnum {
     SCREEN_ID_SETTINGS = 3,
     SCREEN_ID_CALIBRATION = 4,
 };
-void debug_print_button_style();
+
 void create_screen_main();
 void tick_screen_main();
 
@@ -137,9 +137,10 @@ enum Colors {
     COLOR_ID_GREEN_DISABLED,
     COLOR_ID_LABEL_ORANGE,
     COLOR_ID_BG_BLACK,
+    COLOR_ID_ORANGE_DISABLED,
 };
 void change_color_theme(uint32_t themeIndex);
-extern uint32_t theme_colors[1][6];
+extern uint32_t theme_colors[1][7];
 extern uint32_t active_theme_index;
 
 void tick_screen_by_id(enum ScreensEnum screenId);

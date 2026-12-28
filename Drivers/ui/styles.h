@@ -39,6 +39,7 @@ void remove_style_cdu_banner_label(lv_obj_t *obj);
 
 // Style: cdu_banner_label_button
 lv_style_t *get_style_cdu_banner_label_button_MAIN_DEFAULT();
+lv_style_t *get_style_cdu_banner_label_button_MAIN_DISABLED();
 void add_style_cdu_banner_label_button(lv_obj_t *obj);
 void remove_style_cdu_banner_label_button(lv_obj_t *obj);
 
@@ -67,6 +68,7 @@ void remove_style_cdu_bar_green(lv_obj_t *obj);
 
 // Style: cdu_label_orange
 lv_style_t *get_style_cdu_label_orange_MAIN_DEFAULT();
+lv_style_t *get_style_cdu_label_orange_MAIN_DISABLED();
 void add_style_cdu_label_orange(lv_obj_t *obj);
 void remove_style_cdu_label_orange(lv_obj_t *obj);
 

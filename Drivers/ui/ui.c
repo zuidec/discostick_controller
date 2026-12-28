@@ -9,6 +9,7 @@
 #include "vars.h"
 #include "logger.h"
 
+#define LOG_PREFIX "[ui]"
 
 
 
@@ -45,19 +46,19 @@ void loadScreen(enum ScreensEnum screenId) {
     lv_scr_load_anim(screen, LV_SCR_LOAD_ANIM_FADE_IN, 200, 0, false);
     switch(screenId)    {
         case SCREEN_ID_MAIN:
-            log_debug("Loaded main screen");
+            log_debug("%sLoaded main screen",LOG_PREFIX);
             break;
         case SCREEN_ID_SETTINGS:
-            log_debug("Loaded settings screen");
+            log_debug("%sLoaded settings screen",LOG_PREFIX);
             break;
         case SCREEN_ID_CALIBRATION:
-            log_debug("Loaded calibration screen");
+            log_debug("%sLoaded calibration screen",LOG_PREFIX);
             break;
         case SCREEN_ID_DETAILS:
-            log_debug("Loaded details screen");
+            log_debug("%sLoaded details screen",LOG_PREFIX);
             break;
         default:
-            log_warning("Attempted to load unknown screen");
+            log_warning("%sAttempted to load unknown screen",LOG_PREFIX);
             break;
     }
 }

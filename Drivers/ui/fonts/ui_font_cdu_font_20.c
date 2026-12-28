@@ -29,6 +29,7 @@
  *----------------*/
 
 /*Store the image of the glyphs*/
+__attribute__((section(".flash2")))
 static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     /* U+0020 " " */
 

@@ -51,7 +51,7 @@ enum FlowGlobalVariables {
     FLOW_GLOBAL_VARIABLE_CALIBRATION_ZERO = 21,
     FLOW_GLOBAL_VARIABLE_CALIBRATION_FIRST_VALUE_LABEL = 22,
     FLOW_GLOBAL_VARIABLE_CALIBRATION_SECOND_VALUE_LABEL = 23,
-    FLOW_GLOBAL_VARIABLE_DETAILS_IS_REVERSED_LABEL = 24,
+    FLOW_GLOBAL_VARIABLE_DETAILS_IS_INFERRED_ZERO_LABEL = 24,
     FLOW_GLOBAL_VARIABLE_DETAILS_IS_SYMMETRIC_LABEL = 25,
     FLOW_GLOBAL_VARIABLE_DETAILS_PHYSICAL_MAX_LABEL = 26,
     FLOW_GLOBAL_VARIABLE_DETAILS_PHYSICAL_MIN_LABEL = 27,
@@ -60,7 +60,7 @@ enum FlowGlobalVariables {
     FLOW_GLOBAL_VARIABLE_DETAILS_LOGICAL_MIN_LABEL = 30,
     FLOW_GLOBAL_VARIABLE_DETAILS_LOGICAL_RANGE_LABEL = 31,
     FLOW_GLOBAL_VARIABLE_DETAILS_ZERO_LABEL = 32,
-    FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_LABEL = 33,
+    FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_POS_LABEL = 33,
     FLOW_GLOBAL_VARIABLE_DETAILS_FILTER_ALPHA_LABEL = 34,
     FLOW_GLOBAL_VARIABLE_DETAILS_MSG_LABEL = 35,
     FLOW_GLOBAL_VARIABLE_DETAILS_MSG_BOOL_VALUE = 36,
@@ -72,7 +72,8 @@ enum FlowGlobalVariables {
     FLOW_GLOBAL_VARIABLE_ROLL_AXIS_DISABLED = 42,
     FLOW_GLOBAL_VARIABLE_THRUST_AXIS_DISABLED = 43,
     FLOW_GLOBAL_VARIABLE_YAW_AXIS_DISABLED = 44,
-    FLOW_GLOBAL_VARIABLE_CALIBRATION_ZERO_LABEL = 45
+    FLOW_GLOBAL_VARIABLE_CALIBRATION_ZERO_LABEL = 45,
+    FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_NEG_LABEL = 46
 };
 
 // Native global variables
@@ -125,8 +126,8 @@ extern const char *get_var_calibration_first_value_label();
 extern void set_var_calibration_first_value_label(const char *value);
 extern const char *get_var_calibration_second_value_label();
 extern void set_var_calibration_second_value_label(const char *value);
-extern const char *get_var_details_is_reversed_label();
-extern void set_var_details_is_reversed_label(const char *value);
+extern const char *get_var_details_is_inferred_zero_label();
+extern void set_var_details_is_inferred_zero_label(const char *value);
 extern const char *get_var_details_is_symmetric_label();
 extern void set_var_details_is_symmetric_label(const char *value);
 extern const char *get_var_details_physical_max_label();
@@ -143,8 +144,8 @@ extern const char *get_var_details_logical_range_label();
 extern void set_var_details_logical_range_label(const char *value);
 extern const char *get_var_details_zero_label();
 extern void set_var_details_zero_label(const char *value);
-extern const char *get_var_details_step_size_label();
-extern void set_var_details_step_size_label(const char *value);
+extern const char *get_var_details_step_size_pos_label();
+extern void set_var_details_step_size_pos_label(const char *value);
 extern const char *get_var_details_filter_alpha_label();
 extern void set_var_details_filter_alpha_label(const char *value);
 extern const char *get_var_details_msg_label();
@@ -169,6 +170,8 @@ extern bool get_var_yaw_axis_disabled();
 extern void set_var_yaw_axis_disabled(bool value);
 extern const char *get_var_calibration_zero_label();
 extern void set_var_calibration_zero_label(const char *value);
+extern const char *get_var_details_step_size_neg_label();
+extern void set_var_details_step_size_neg_label(const char *value);
 
 
 #ifdef __cplusplus

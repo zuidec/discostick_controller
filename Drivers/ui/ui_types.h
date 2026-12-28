@@ -20,7 +20,6 @@ extern "C"  {
 /*
  *	Defines
  */
-#define NANOPRINTF_IMPLEMENTATION
 
 /*
  *	Structs, unions, etc...
@@ -69,7 +68,7 @@ axis_t get_var_selected_axis();
 void set_var_selected_axis(axis_t value);
 axis_handle_t* get_axis_handle(axis_t value);
 ui_axis_handle_t* get_ui_axis_handle(axis_t value);
-void init_axis_handle(axis_handle_t*, axis_t, axis_calibration_factors_t*); 
+void init_axis_handle(axis_handle_t*, axis_t);
 void set_vars_details_preload(axis_handle_t*);
 void set_vars_details_unload(void);
 void update_vars_details(axis_handle_t*);

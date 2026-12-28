@@ -24,6 +24,7 @@
 #include "quadspi.h"
 #include "sdmmc.h"
 #include "spi.h"
+#include "tim.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -37,27 +38,39 @@
 #include "ui.h"
 #include "vars.h"
 #include "ui_types.h"
-#include "calibration.h"
+#include "axis_control.h"
 #include "logger.h"
 #include "input_filter.h"
 #include "dev_id_strings.h"
-
 #include "uart.h"
 #include "com_packet.h"
 #include "fifo.h"
 #include "lfs_conf.h"
-#include "w25qxx.h"
+#include "bus.h"
+#include "qspi_bus.h"
 #include "axis_control.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+#define CONSOLE_CONFIG_VERSION  (1)
+struct config_t {
+    uint8_t version;
+    uint8_t log_uart;
+    uint8_t bus_uart;
+    uint8_t logging_enabled;
+}__attribute__((packed));
+
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
-
+#define LOG_PREFIX "[console]"
+#define ROLL_ALPHA 0.3f
+#define PITCH_ALPHA 0.3f
+#define CFG_FILENAME    "console_config"
+const uint8_t dev_com_addr = COM_ADDR_CTRL;
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -69,141 +82,57 @@
 
 /* USER CODE BEGIN PV */
 static bool touch_event_received = false;
-input_filter_t pitch_filter;
-input_filter_t roll_filter;
-input_filter_t thrust_filter;
-input_filter_t yaw_filter;
-volatile axis_calibration_factors_t thrust_cal = { .physical_max = 2047,
-                                          .physical_min = 0,
-                                          .logical_max = 2047,
-                                          .logical_min = 0,
-                                          .zero = 2045,
-                                          .physical_range = 2047,
-                                          .logical_range = 2047,
-                                          .step_size_pos = 0,
-                                          .step_size_neg = 0,
-                                          .is_inferred_zero = 0,
-                                          .is_symmetric = 0 };
-volatile axis_calibration_factors_t pitch_cal = { .physical_max = 1023,
-                                         .physical_min = -1023,
-                                         .logical_max = 1023,
-                                         .logical_min = -1023,
-                                         .zero = 0,
-                                         .physical_range = 2047,
-                                         .logical_range = 2047,
-                                         .step_size_pos = 0.0f,
-                                         .step_size_neg = 0,
-                                         .is_inferred_zero = 0,
-                                         .is_symmetric = 1,
-										 .alpha = 0.3f };
-volatile axis_calibration_factors_t roll_cal = { .physical_max = 1023,
-                                        .physical_min = -1023,
-                                        .logical_max = 1023,
-                                        .logical_min = -1023,
-                                        .zero = 0,
-                                        .physical_range = 2047,
-                                        .logical_range = 2047,
-                                        .step_size_pos = 0,
-                                        .step_size_neg = 0,
-                                        .is_inferred_zero = 0,
-                                        .is_symmetric = 1 };
-volatile axis_calibration_factors_t yaw_cal = { .physical_max = 1023,
-                                       .physical_min = -1023,
-                                       .logical_max = 1023,
-                                       .logical_min = -1023,
-                                       .zero = 0,
-                                       .physical_range = 2047,
-                                       .logical_range = 2047,
-                                       .step_size_pos = 0,
-                                       .step_size_neg = 0,
-                                       .is_inferred_zero = 0,
-                                       .is_symmetric = 1 };
+input_filter_t pitch_filter, roll_filter, thrust_filter, yaw_filter;
+axis_handle_t pitch, roll, yaw, thrust;
+static uint8_t stdout_buf[128] = {0};
+struct config_t console_config = {0};
 
 lv_display_t *disp;
+
+static uart_handle_t uart_4;
+static uart_handle_t uart_3;
+static uart_handle_t uart_2;
+
+static cyclic_report_t cyclic_report = {0};
+static collective_report_t coll_report = {0};
+static pedal_report_t pedal_report = {0};
+
+bool collective_connected, pedals_connected, cyclic_connected= false;
+
+bus_t f_handle;
+qspi_bus_ctx_t qspi_ctx = {&hqspi,100};
+com_packet_t packet1, packet2, packet3, packet4, packet5;
+com_packet_t *coll_cur_packet, *coll_prev_packet, *special_packet, *log_cur_packet, *log_prev_packet = (com_packet_t*)NULL;
+uart_handle_t *uart_coll, *uart_aux, *uart_log = (uart_handle_t*)NULL;
+uart_port_t coll_port,log_port;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
+
 static bool checki2caddr(uint8_t*);
+static void ts_i2c_probe(void);
+static void print_boot_msg(void);
+uint32_t crc_cb(uint32_t* buffer, uint32_t size);
+
+//void init_gpio_state(void);
+void init_filesystem(void);
+void init_com_packets(void);
+void init_axis(axis_t, bool);
+
+void update_uart_port(uart_port_t*);
+void get_connected_devices(void);
+void set_axis_value(com_packet_t*); 
+void set_axis_calibrations(com_packet_t*);
+
+void send_ack(com_addr_t,uart_handle_t*);
+void send_nack(com_addr_t,uart_handle_t*);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-int32_t demo_axis_update(volatile axis_calibration_factors_t* cal, int32_t curval, bool* dir_up)	{
-	if(*dir_up)	{
-		if(curval + 2 > cal->physical_max)	{
-			*dir_up = false;
-		}
-		else	{
-			curval +=2;
-		}
-	}
-	else	{
-		if(curval - 2 < cal->physical_min)	{
-			*dir_up = true;
-		}
-		else	{
-			curval -= 2;
-		}
-	}
-	return curval;
-}
 
-void axis_init()    {
-    init_axis_handle(get_axis_handle(axis_pitch), axis_pitch, &pitch_cal);
-    set_var_pitch_is_connected(true);
-    set_var_pitch_axis_disabled(false);
-    input_filter_init(&pitch_filter, pitch_cal.alpha);
-    recalculate_calibration(&pitch_cal);
-    init_axis_handle(get_axis_handle(axis_roll), axis_roll, &roll_cal);
-    set_var_roll_is_connected(true);
-    set_var_roll_axis_disabled(false);
-    input_filter_init(&roll_filter, roll_cal.alpha);
-    recalculate_calibration(&roll_cal);
-    init_axis_handle(get_axis_handle(axis_thrust), axis_thrust, &thrust_cal);
-    set_var_thrust_is_connected(true);
-    set_var_thrust_axis_disabled(false);
-    input_filter_init(&thrust_filter, thrust_cal.alpha);
-    recalculate_calibration(&thrust_cal);
-    init_axis_handle(get_axis_handle(axis_yaw), axis_yaw, &yaw_cal);
-    set_var_yaw_is_connected(true);
-    set_var_yaw_axis_disabled(false);
-    input_filter_init(&yaw_filter, yaw_cal.alpha);
-    recalculate_calibration(&yaw_cal);
-}
-
-
-static void print_boot_msg() {
-    log_printf("\n");
-	log_info("\033[0;37mBooting from internal flash...");
-    uint32_t uuid[3] =  {HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()}; 
-    uint32_t devid = HAL_GetDEVID();
-    log_info("\033[0;37mDevice family: %s, Device revision: 0x%04x", get_stm32_family_str((uint16_t)(devid & 0x0FFF)),(uint16_t)((devid >> 16) & 0xFFFF));
-    log_info("\033[0;37mDevice UID: %lu%lu%lu", uuid[0], uuid[1], uuid[2]);
-	RCC_ClkInitTypeDef clk;
-	uint32_t flashLatency;
-	HAL_RCC_GetClockConfig(&clk, &flashLatency);
-	uint32_t sysclk = HAL_RCC_GetSysClockFreq();
-	uint32_t hclk = HAL_RCC_GetHCLKFreq();
-	uint32_t pclk1 = HAL_RCC_GetPCLK1Freq();
-	uint32_t pclk2 = HAL_RCC_GetPCLK2Freq();
-    log_info("\033[0;37msysclk: %lu, hclk: %lu, pclk1: %lu, pclk2: %lu, flash_latency: %lu",
-                sysclk, hclk, pclk1, pclk2, flashLatency);
-}
-
-static void ts_i2c_probe()  {
-    log_info("Checking I2C bus for screen...");
-
-	uint8_t addr = 0;
-	HAL_GPIO_WritePin(CTP_RST_GPIO_Port, CTP_RST_Pin, GPIO_PIN_SET);
-	if ( true == checki2caddr(&addr)) {
-		log_info("Found I2C screen at address: %#02x!", addr);
-	}
-	else {
-		log_warning("No I2C devices found on bus!");
-	}
-}
 /* USER CODE END 0 */
 
 /**
@@ -239,21 +168,71 @@ int main(void)
   MX_DMA_Init();
   MX_I2C1_Init();
   MX_QUADSPI_Init();
-  MX_USART2_UART_Init();
+  MX_SDMMC1_SD_Init();
+  MX_SPI2_Init();
   MX_USART3_UART_Init();
   MX_UART4_Init();
   MX_CRC_Init();
-  MX_SDMMC1_SD_Init();
-  MX_SPI2_Init();
+  MX_TIM6_Init();
+  MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+    // UARTS: Collective: 2, Aux: 3
+    setvbuf(stdout, stdout_buf, _IOLBF, sizeof(stdout_buf));
     print_boot_msg();
+    uart_coll= &uart_2;
+    uart_log = &uart_3;
+    //uart_coll->huart->ReceptionType = HAL_UART_RECEPTION_TOIDLE;
+    //uart_log->huart->ReceptionType = HAL_UART_RECEPTION_TOIDLE;
+    if(UART_OK != uart_init(uart_log, &huart3)){
+      if(UART_OK != uart_init(uart_log, &huart3))    {
+        //Fall back to plain HAL_UART function
+        uart_log = NULL;
+        log_error("%sFailed to initialize log UART",LOG_PREFIX);
+      }
+    }
+
+    if(UART_OK != uart_init(uart_coll, &huart2)){
+      if(UART_OK != uart_init(uart_coll, &huart2))    {
+        log_error("%sFailed to initialize collective UART",LOG_PREFIX);
+      }
+    }
+    coll_cur_packet     = &packet1;
+    coll_prev_packet    = &packet2;
+    special_packet      = &packet3;
+    log_cur_packet 		= &packet4;
+    log_prev_packet		= &packet5;
+    init_com_packets();
+    coll_port.uart = uart_coll;
+    coll_port.cpacket = coll_cur_packet;
+    coll_port.lpacket = coll_prev_packet;
+    log_port.uart = uart_log;
+    log_port.cpacket = log_cur_packet;
+    log_port.lpacket = log_prev_packet;
+
+
+    //init_gpio_state();
+    if(GPIO_PIN_SET == HAL_GPIO_ReadPin(RS232_EN_GPIO_Port, RS232_EN_Pin)) {
+        //collective_connected = true;
+        log_info("%sCollective connected",LOG_PREFIX);
+
+    }
+
+    init_filesystem();
     ts_i2c_probe();
 	HAL_GPIO_WritePin(DISP_SD_CS_GPIO_Port, DISP_SD_CS_Pin, GPIO_PIN_SET);
 	lv_init();
 	disp_init();
-    axis_init();
+    init_axis(axis_pitch, false);
+    init_axis(axis_roll, false);
+    init_axis(axis_yaw, false);
+    init_axis(axis_thrust, false);
+    get_connected_devices();
+    set_var_discostick_bus_uart(console_config.bus_uart);
+    set_var_log_bus_uart(console_config.log_uart);
+    set_var_log_bus_enabled(console_config.logging_enabled);
 	ui_init();
-    log_info("Initialization complete, jumping to main loop");
+
+    log_info("%sAll initialization complete, jumping to main program loop",LOG_PREFIX);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -268,10 +247,6 @@ int main(void)
     int32_t rval = 0;
     int32_t yval = 0;
     int32_t tval = 0;
-    bool pdir = true;
-    bool rdir = true;
-    bool ydir = true;
-    bool tdir = true;
 
 	while (1) {
 		if (HAL_GetTick() - lv_last_update >= lv_update_delay) {
@@ -284,19 +259,25 @@ int main(void)
                 full_refresh_countdown = 200;
             }
 		}
-		if(HAL_GetTick()-axis_update_time >2)	{
-            tval = apply_calibration(&thrust_cal, demo_axis_update(&thrust_cal,tval,&tdir));
+		if(HAL_GetTick()-axis_update_time > 1000)	{
+            tval = apply_calibration(&thrust.calibration, coll_report.thrust);
 			set_var_thrust_axis_value(tval);
-            pval = apply_calibration(&pitch_cal, demo_axis_update(&pitch_cal,pval,&pdir));
+            pval = apply_calibration(&pitch.calibration, cyclic_report.pitch);
 			set_var_pitch_axis_value(pval);
-            rval = apply_calibration(&roll_cal, demo_axis_update(&roll_cal,rval,&rdir));
+            rval = apply_calibration(&roll.calibration, cyclic_report.roll);
 			set_var_roll_axis_value(rval);
-            yval = apply_calibration(&yaw_cal, demo_axis_update(&yaw_cal,yval,&ydir));
+            yval = apply_calibration(&yaw.calibration,pedal_report.yaw);
 			set_var_yaw_axis_value(yval);
             action_update_cyclic_box(NULL);
+            uint8_t tempdata = axis_thrust;
+            com_packet_clear(special_packet);
+            com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_POS,&tempdata ,sizeof(tempdata));
+            uart_write_packet(uart_coll, special_packet);
 			axis_update_time = HAL_GetTick();
 		}
 
+		update_uart_port(&coll_port);
+		update_uart_port(&log_port);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -375,6 +356,37 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 	}
 }
 
+static void print_boot_msg(void) {
+    log_printf("\n");
+	log_info("\033[0;37mBooting from internal flash...");
+    uint32_t uuid[3] =  {HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()}; 
+    uint32_t devid = HAL_GetDEVID();
+    log_info("\033[0;37mDevice family: %s, Device revision: 0x%04x", get_stm32_family_str((uint16_t)(devid & 0x0FFF)),(uint16_t)((devid >> 16) & 0xFFFF));
+    log_info("\033[0;37mDevice UID: %lu%lu%lu", uuid[0], uuid[1], uuid[2]);
+	RCC_ClkInitTypeDef clk;
+	uint32_t flashLatency;
+	HAL_RCC_GetClockConfig(&clk, &flashLatency);
+	uint32_t sysclk = HAL_RCC_GetSysClockFreq();
+	uint32_t hclk = HAL_RCC_GetHCLKFreq();
+	uint32_t pclk1 = HAL_RCC_GetPCLK1Freq();
+	uint32_t pclk2 = HAL_RCC_GetPCLK2Freq();
+    log_info("\033[0;37msysclk: %lu, hclk: %lu, pclk1: %lu, pclk2: %lu, flash_latency: %lu",
+                sysclk, hclk, pclk1, pclk2, flashLatency);
+}
+
+static void ts_i2c_probe(void)  {
+    log_info("Checking I2C bus for screen...");
+
+	uint8_t addr = 0;
+	HAL_GPIO_WritePin(CTP_RST_GPIO_Port, CTP_RST_Pin, GPIO_PIN_SET);
+	if ( true == checki2caddr(&addr)) {
+		log_info("%sFound I2C screen at address: %#02x!", LOG_PREFIX,addr);
+	}
+	else {
+		log_warning("%sNo I2C devices found on bus!", LOG_PREFIX);
+	}
+}
+
 static bool checki2caddr(uint8_t *address) {
 	for (int i = 0; i < 0xFF; i++) {
 		if (HAL_OK
@@ -387,10 +399,330 @@ static bool checki2caddr(uint8_t *address) {
 	return false;
 }
 
+
+uint32_t crc_cb(uint32_t* buffer, uint32_t size)    {
+    return HAL_CRC_Calculate(&hcrc, buffer, size);
+}
+
+void init_com_packets(void) {
+    if(false == com_packet_init(dev_com_addr, crc_cb, HAL_GetTick))   {
+        log_error("%sFailed to initialize com packet interface",LOG_PREFIX);
+    }
+    else    {
+    	com_packet_logger_cb(log_error);
+        com_packet_clear(coll_cur_packet);
+        com_packet_clear(coll_prev_packet);
+        com_packet_clear(special_packet);
+    }
+}
+
+void init_axis(axis_t axis, bool connected)   {
+    init_axis_handle(get_axis_handle(axis), axis);
+    switch (axis) {
+        case axis_pitch:
+            set_var_pitch_is_connected(connected);
+            set_var_pitch_axis_disabled(!connected);
+            break;
+        case axis_roll:
+            set_var_roll_is_connected(connected);
+            set_var_roll_axis_disabled(!connected);
+            break;
+        case axis_thrust:
+            set_var_thrust_is_connected(connected);
+            set_var_thrust_axis_disabled(!connected);
+            break;
+        case axis_yaw:
+            set_var_yaw_is_connected(connected);
+            set_var_yaw_axis_disabled(!connected);
+            break;
+        default: 
+            break;
+    }
+
+}
+
+void init_filesystem(void)  {
+    HAL_Delay(10); // Give flash module some time to come up
+    qspi_bus_init(&f_handle, &qspi_ctx);
+    if(init_flashfs(&f_handle)<0)	{
+    	log_error("%sFailed to initialize filesystem. It may need to be reformatted.\nReformat now? [y/n]:", LOG_PREFIX);
+        HAL_Delay(10);
+        uint8_t response[1] = {0};
+        HAL_UART_AbortReceive(&huart3);
+        HAL_UART_Receive(&huart3, response, 1, 10000);
+        if(response[0]=='y'||response[0]=='Y')  {
+            log_warning("%sReformatting filesystem...",LOG_PREFIX);
+            format_flashfs(&f_handle);
+            if(init_flashfs(&f_handle)<0)	{
+                log_error("%sFailed to initialize filesystem after reformatting. Cannot continue, halting execution.",LOG_PREFIX);
+                HARDFAULT_HANDLING_ASM();
+            }
+        }
+        else    {
+            log_warning("%sNot reformatting. Attempting to restart filesystem again...",LOG_PREFIX);
+            if(init_flashfs(&f_handle)<0)	{
+                log_error("%sFailed to initialize filesystem on second attempt. Cannot continue, halting execution.",LOG_PREFIX);
+                HARDFAULT_HANDLING_ASM();
+            }
+        }
+    }
+    log_info("%sFilesystem initialized",LOG_PREFIX);
+        
+   uint8_t temp[sizeof(struct config_t)] = {0}; 
+    console_config.version = 1;
+      int32_t result = read_file(CFG_FILENAME, temp, sizeof(temp));
+      if(result == -2)  {   // LFS_ERR_NO_ENT defined in lfs.h
+          log_warning("%sNo entry when opening console configuration, attempting to create file now...",LOG_PREFIX); 
+          console_config.log_uart = uart_selector_UART3;
+          console_config.bus_uart = uart_selector_UART2;
+          console_config.logging_enabled = 1;
+          result = save_file(CFG_FILENAME, (uint8_t*)&console_config, sizeof(console_config));
+          if(result <0) {
+              log_error("%sCreation of configuration file failed with error: %d",LOG_PREFIX, result);
+          }
+          else  {
+              log_warning("%sSuccess!",LOG_PREFIX);
+          }
+      }
+      else if(result < 0)    {
+          log_error("%sError opening console configuration: %d",LOG_PREFIX,result);
+      }
+      else  {
+          log_info("%sLoaded configuration file",LOG_PREFIX);
+          //check version
+          if(temp[0] == CONSOLE_CONFIG_VERSION)  {
+              memcpy(&console_config, temp, sizeof(console_config));
+          }
+          else  {
+              log_warning("%sConfiguration version mismatch!",LOG_PREFIX);
+              // todo: implement an automatic migration?
+          }
+      }
+}
+
+void get_connected_devices(void)    {
+    com_packet_clear(special_packet);
+    uint8_t axis = axis_pitch;
+    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_POS, &axis, sizeof(axis));
+    uart_write_packet(uart_coll, special_packet);
+
+    com_packet_clear(special_packet);
+    axis = axis_roll;
+    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_POS, &axis, sizeof(axis));
+    uart_write_packet(uart_coll, special_packet);
+
+    com_packet_clear(special_packet);
+    axis = axis_yaw;
+    com_packet_create_cmd(special_packet, COM_ADDR_PEDAL, CMD_GET_POS, &axis, sizeof(axis));
+    uart_write_packet(uart_coll, special_packet);
+
+    com_packet_clear(special_packet);
+    axis = axis_thrust;
+    com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_POS, &axis, sizeof(axis));
+    uart_write_packet(uart_coll, special_packet);
+}
+
+void set_axis_value(com_packet_t* packet)   {
+    if(packet->packet_type==COM_PACKET_POS) {
+        uint8_t axis = packet->payload[0];
+        switch(axis) {
+            case axis_pitch:
+                if(!cyclic_connected)   {
+                    cyclic_connected = true;
+                    set_var_pitch_is_connected(true);
+                    set_var_pitch_axis_disabled(false);
+                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                }
+                memcpy(&cyclic_report.pitch, &packet->payload[1], sizeof(cyclic_report.pitch)); 
+                set_var_pitch_axis_value(cyclic_report.pitch);
+                break;
+            case axis_roll:
+                if(!cyclic_connected)   {
+                    cyclic_connected = true;
+                    set_var_roll_is_connected(true);
+                    set_var_roll_axis_disabled(false);
+                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                }
+                memcpy(&cyclic_report.roll, &packet->payload[1], sizeof(cyclic_report.roll)); 
+                set_var_roll_axis_value(cyclic_report.roll);
+                break;
+            case axis_thrust:
+                if(!collective_connected)   {
+                    collective_connected = true;
+                    set_var_thrust_is_connected(true);
+                    set_var_thrust_axis_disabled(false);
+                    com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                }
+                memcpy(&coll_report.thrust, &packet->payload[1], sizeof(coll_report.thrust)); 
+                set_var_thrust_axis_value(coll_report.thrust);
+                break;
+            case axis_yaw:
+                if(!pedals_connected)   {
+                    pedals_connected = true;
+                    set_var_yaw_is_connected(true);
+                    set_var_yaw_axis_disabled(false);
+                    com_packet_create_cmd(special_packet, COM_ADDR_PEDAL, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                }
+                memcpy(&pedal_report.yaw, &packet->payload[1], sizeof(pedal_report.yaw)); 
+                set_var_yaw_axis_value(pedal_report.yaw);
+                break;
+            default:
+                break;
+       }
+    }
+    else if(packet->packet_type==COM_PACKET_NORMAL) {
+        uint8_t dev = packet->src_addr;
+        switch(dev) {
+            case COM_ADDR_CYCLIC:
+                if(!cyclic_connected)   {
+                    set_var_pitch_is_connected(true);
+                    set_var_pitch_axis_disabled(false);
+                    set_var_roll_is_connected(true);
+                    set_var_roll_axis_disabled(false);
+                    uint8_t axis = axis_pitch;
+                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                    axis = axis_roll;
+                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                }
+                memcpy(&cyclic_report, packet->payload, packet->payload_length-packet->padding); 
+                set_var_pitch_axis_value(cyclic_report.pitch);
+                set_var_roll_axis_value(cyclic_report.roll);
+                break;
+            case COM_ADDR_COLL:
+                if(!collective_connected)   {
+                    collective_connected = true;
+                    set_var_thrust_is_connected(true);
+                    set_var_thrust_axis_disabled(false);
+                    uint8_t axis = axis_thrust;
+                    com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                }
+                memcpy(&coll_report, packet->payload, packet->payload_length-packet->padding); 
+                set_var_thrust_axis_value(coll_report.thrust);
+                break;
+            case COM_ADDR_PEDAL:
+                if(!pedals_connected)   {
+                    pedals_connected = true;
+                    set_var_yaw_is_connected(true);
+                    set_var_yaw_axis_disabled(false);
+                    uint8_t axis = axis_yaw;
+                    com_packet_create_cmd(special_packet, COM_ADDR_PEDAL, CMD_GET_CAL, &axis, sizeof(axis));
+                    uart_write_packet(uart_coll, special_packet);
+                }
+                memcpy(&pedal_report, packet->payload, packet->payload_length-packet->padding); 
+                set_var_yaw_axis_value(pedal_report.yaw);
+                break;
+            default:
+                break;
+       }
+    }
+}
+
+void set_axis_calibrations(com_packet_t* packet)    {
+    uint8_t axis = packet->payload[0];
+    switch(axis) {
+        case axis_pitch:
+            set_calibration(&pitch.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+            break;
+        case axis_roll:
+            set_calibration(&roll.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+            break;
+        case axis_yaw:
+            set_calibration(&yaw.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+            break;
+    case axis_thrust:
+            set_calibration(&thrust.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+            break;
+    }
+}
+
+void update_uart_port(uart_port_t* port) {
+    /*
+     *  This is an ugly nested logic function. I thought about trying to split 
+     *  it up and make it easier to read, but I opted instead to just put it all
+     *  in this one function to avoid making further abstractions.
+     */
+    if (uart_update(port->uart) == UART_RX_FAIL) {
+        return;
+    }
+    if(port->uart->unread_bytes > 0)	{
+        uint8_t temp[RX_BUFFER_SIZE] = {0};
+        uint32_t bytes_read =  fifo_peek_continuous(&port->uart->rx_fifo, temp, port->uart->unread_bytes, sizeof(temp));
+        com_packet_result_t result = com_packet_parse(port->cpacket,temp,bytes_read);
+        if(result.type == COM_PACKET_FALSE)	{
+        	return;
+        }
+        com_addr_t recv_addr = port->cpacket->src_addr;
+
+        if(port->cpacket->dest_addr == dev_com_addr)    {
+            switch(result.type)  {
+              case COM_PACKET_NORMAL:
+                fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+                set_axis_value(port->cpacket);
+                send_ack(recv_addr,port->uart);
+                break;
+            case COM_PACKET_POS:
+                fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+                set_axis_value(port->cpacket);
+                send_ack(recv_addr,port->uart);
+                break;
+            case COM_PACKET_CAL_FACTOR:
+                fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+                set_axis_calibrations(port->cpacket);
+                break;
+          case COM_PACKET_CMD:
+              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+              send_ack(recv_addr,port->uart);
+              break;
+          case COM_PACKET_ACK:
+              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+              com_packet_clear(port->cpacket);
+              break;
+          case COM_PACKET_NACK:
+              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+              uart_write_packet(port->uart, port->lpacket);
+              break;
+          default:
+              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+              break;
+                }
+        }
+        else if (port->cpacket->dest_addr == COM_ADDR_PEDAL)   {
+            fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+            uart_write_packet(uart_coll, port->cpacket);
+        }
+        else if (port->cpacket->dest_addr == COM_ADDR_COLL)    {
+            fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+            uart_write_packet(uart_coll, port->cpacket);
+        }
+        else if (port->cpacket->dest_addr == COM_ADDR_CYCLIC)    {
+            fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
+            uart_write_packet(uart_coll, port->cpacket);
+        }
+        memcpy(port->lpacket, port->cpacket, sizeof(com_packet_t));
+    }
+}
+
+void send_ack(com_addr_t addr, uart_handle_t* uart)  {
+      com_packet_create_special(special_packet, addr, COM_PACKET_ACK,0,0);
+      uart_write_packet(uart, special_packet);
+}
+
+void send_nack(com_addr_t addr, uart_handle_t* uart)  {
+      com_packet_create_special(special_packet, addr, COM_PACKET_NACK,0,0);
+      uart_write_packet(uart, special_packet);
+}
+
 PUTCHAR_PROTOTYPE {
 	/* Place your implementation of fputc here */
 	/* e.g. write a character to the USART1 and Loop until the end of transmission */
-	HAL_UART_Transmit(&huart2, (uint8_t*) &ch, 1, 0xFFFF);
+	HAL_UART_Transmit(&huart3, (uint8_t*) &ch, 1, 0xFFFF);
 	//CDC_Transmit_FS((uint8_t*)&ch, 1);
 
 	return ch;
@@ -398,7 +730,12 @@ PUTCHAR_PROTOTYPE {
 
 int _write(int fd, char *ptr, int len) {
 
-	HAL_UART_Transmit(&huart2, (uint8_t*) ptr, len, HAL_MAX_DELAY);
+    if(uart_log!=NULL)  {
+        uart_write(uart_log, (uint8_t*)ptr, len);
+    }
+    else    {
+        HAL_UART_Transmit(&huart3, (uint8_t*)ptr, len, HAL_MAX_DELAY);
+    }
 	return len;
 }
 
