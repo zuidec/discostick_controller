@@ -571,6 +571,7 @@ void set_axis_values(axis_union_t* handle)   {
                 break;
             case COM_ADDR_PEDAL:
                 set_var_yaw_axis_value(handle->report.pedal->yaw);
+                break;
             default:
                 return;
 
