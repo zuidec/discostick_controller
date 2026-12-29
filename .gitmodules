@@ -4,4 +4,4 @@
     branch = release/v9.4
 [submodule "Drivers/discostick_common"]
 	path = Drivers/discostick_common
-	url = git@github.com:zuidec/discostick_common.git
+	url = ../discostick_common.git

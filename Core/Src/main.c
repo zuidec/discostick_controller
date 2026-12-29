@@ -49,6 +49,8 @@
 #include "bus.h"
 #include "qspi_bus.h"
 #include "axis_control.h"
+#include "com_port.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -81,13 +83,29 @@ const uint8_t dev_com_addr = COM_ADDR_CTRL;
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static bool touch_event_received = false;
+
+// These two are extern variables used and set in the UI module
 input_filter_t pitch_filter, roll_filter, thrust_filter, yaw_filter;
 axis_handle_t pitch, roll, yaw, thrust;
+
+typedef struct{
+    axis_handle_t* handle;
+    com_addr_t addr;
+    union   {
+        uint8_t* raw;
+        cyclic_report_t* cyclic;
+        collective_report_t* collective;
+        pedal_report_t* pedal;
+    } report;
+} axis_union_t;
+
+axis_union_t pitch_axis, roll_axis, yaw_axis, thrust_axis;
+
 static uint8_t stdout_buf[128] = {0};
 struct config_t console_config = {0};
 
 lv_display_t *disp;
+static bool touch_event_received = false;
 
 static uart_handle_t uart_4;
 static uart_handle_t uart_3;
@@ -97,14 +115,23 @@ static cyclic_report_t cyclic_report = {0};
 static collective_report_t coll_report = {0};
 static pedal_report_t pedal_report = {0};
 
-bool collective_connected, pedals_connected, cyclic_connected= false;
+//bool collective_connected, pedals_connected, cyclic_connected= false;
 
 bus_t f_handle;
 qspi_bus_ctx_t qspi_ctx = {&hqspi,100};
-com_packet_t packet1, packet2, packet3, packet4, packet5;
-com_packet_t *coll_cur_packet, *coll_prev_packet, *special_packet, *log_cur_packet, *log_prev_packet = (com_packet_t*)NULL;
 uart_handle_t *uart_coll, *uart_aux, *uart_log = (uart_handle_t*)NULL;
-uart_port_t coll_port,log_port;
+com_port_t coll_port, log_port;
+
+//Callback declarations
+com_response_t command_cb(com_packet_t* cmd, com_packet_t* reply); 
+void data_cb(com_packet_t* packet);
+const com_port_cfg_t cp_config = {
+    .addr = dev_com_addr,
+    .get_addr_port = NULL,
+    .command_cb = command_cb,
+    .receive_cb = data_cb
+};
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -119,15 +146,13 @@ uint32_t crc_cb(uint32_t* buffer, uint32_t size);
 //void init_gpio_state(void);
 void init_filesystem(void);
 void init_com_packets(void);
-void init_axis(axis_t, bool);
+void init_axis(axis_union_t*, axis_t, bool);
 
-void update_uart_port(uart_port_t*);
 void get_connected_devices(void);
-void set_axis_value(com_packet_t*); 
 void set_axis_calibrations(com_packet_t*);
-
-void send_ack(com_addr_t,uart_handle_t*);
-void send_nack(com_addr_t,uart_handle_t*);
+void request_calibrations(com_port_t* port);
+static void set_axis_values(axis_union_t*); 
+static void set_axis_connection(axis_t,bool);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -196,18 +221,8 @@ int main(void)
         log_error("%sFailed to initialize collective UART",LOG_PREFIX);
       }
     }
-    coll_cur_packet     = &packet1;
-    coll_prev_packet    = &packet2;
-    special_packet      = &packet3;
-    log_cur_packet 		= &packet4;
-    log_prev_packet		= &packet5;
     init_com_packets();
-    coll_port.uart = uart_coll;
-    coll_port.cpacket = coll_cur_packet;
-    coll_port.lpacket = coll_prev_packet;
-    log_port.uart = uart_log;
-    log_port.cpacket = log_cur_packet;
-    log_port.lpacket = log_prev_packet;
+    com_port_init(&coll_port, uart_coll, &cp_config);
 
 
     //init_gpio_state();
@@ -222,10 +237,10 @@ int main(void)
 	HAL_GPIO_WritePin(DISP_SD_CS_GPIO_Port, DISP_SD_CS_Pin, GPIO_PIN_SET);
 	lv_init();
 	disp_init();
-    init_axis(axis_pitch, false);
-    init_axis(axis_roll, false);
-    init_axis(axis_yaw, false);
-    init_axis(axis_thrust, false);
+    init_axis(&pitch_axis, axis_pitch, false);
+    init_axis(&roll_axis, axis_roll, false);
+    init_axis(&yaw_axis, axis_yaw, false);
+    init_axis(&thrust_axis,axis_thrust, false);
     get_connected_devices();
     set_var_discostick_bus_uart(console_config.bus_uart);
     set_var_log_bus_uart(console_config.log_uart);
@@ -243,7 +258,7 @@ int main(void)
 	uint32_t axis_update_time = HAL_GetTick();
     uint32_t full_refresh_countdown = 200;
 
-    int32_t pval =0;
+    int32_t pval = 0;
     int32_t rval = 0;
     int32_t yval = 0;
     int32_t tval = 0;
@@ -260,24 +275,20 @@ int main(void)
             }
 		}
 		if(HAL_GetTick()-axis_update_time > 1000)	{
-            tval = apply_calibration(&thrust.calibration, coll_report.thrust);
+            tval =  coll_report.thrust;
 			set_var_thrust_axis_value(tval);
-            pval = apply_calibration(&pitch.calibration, cyclic_report.pitch);
+            pval =  cyclic_report.pitch;
 			set_var_pitch_axis_value(pval);
-            rval = apply_calibration(&roll.calibration, cyclic_report.roll);
+            rval = cyclic_report.roll;
 			set_var_roll_axis_value(rval);
-            yval = apply_calibration(&yaw.calibration,pedal_report.yaw);
+            yval = pedal_report.yaw;
 			set_var_yaw_axis_value(yval);
             action_update_cyclic_box(NULL);
-            uint8_t tempdata = axis_thrust;
-            com_packet_clear(special_packet);
-            com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_POS,&tempdata ,sizeof(tempdata));
-            uart_write_packet(uart_coll, special_packet);
 			axis_update_time = HAL_GetTick();
 		}
 
-		update_uart_port(&coll_port);
-		update_uart_port(&log_port);
+		com_port_update(&coll_port);
+		uart_update(uart_log);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -410,30 +421,55 @@ void init_com_packets(void) {
     }
     else    {
     	com_packet_logger_cb(log_error);
-        com_packet_clear(coll_cur_packet);
-        com_packet_clear(coll_prev_packet);
-        com_packet_clear(special_packet);
     }
 }
 
-void init_axis(axis_t axis, bool connected)   {
-    init_axis_handle(get_axis_handle(axis), axis);
-    switch (axis) {
+static void set_axis_connection(axis_t axis, bool connected)    {
+    switch(axis)    {
         case axis_pitch:
+        case axis_roll:
             set_var_pitch_is_connected(connected);
             set_var_pitch_axis_disabled(!connected);
-            break;
-        case axis_roll:
+            pitch.is_connected = connected;
             set_var_roll_is_connected(connected);
             set_var_roll_axis_disabled(!connected);
+            roll.is_connected = connected;
             break;
         case axis_thrust:
             set_var_thrust_is_connected(connected);
             set_var_thrust_axis_disabled(!connected);
+            thrust.is_connected = connected;
             break;
         case axis_yaw:
             set_var_yaw_is_connected(connected);
             set_var_yaw_axis_disabled(!connected);
+            yaw.is_connected = connected;
+            break;
+        default: 
+            break;
+    }
+
+}
+
+void init_axis(axis_union_t* handle, axis_t axis, bool connected)   {
+    handle->handle = get_axis_handle(axis);
+    init_ui_axis_handle(handle->handle, axis);
+    switch (axis) {
+        case axis_pitch:
+        case axis_roll:
+            set_axis_connection(axis, connected);
+            handle->addr = COM_ADDR_CYCLIC;
+            handle->report.cyclic = &cyclic_report;
+            break;
+        case axis_thrust:
+            set_axis_connection(axis, connected);
+            handle->addr = COM_ADDR_COLL;
+            handle->report.collective = &coll_report;
+            break;
+        case axis_yaw:
+            set_axis_connection(axis, connected);
+            handle->addr = COM_ADDR_PEDAL;
+            handle->report.pedal = &pedal_report;
             break;
         default: 
             break;
@@ -501,6 +537,7 @@ void init_filesystem(void)  {
 }
 
 void get_connected_devices(void)    {
+    /*
     com_packet_clear(special_packet);
     uint8_t axis = axis_pitch;
     com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_POS, &axis, sizeof(axis));
@@ -520,134 +557,150 @@ void get_connected_devices(void)    {
     axis = axis_thrust;
     com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_POS, &axis, sizeof(axis));
     uart_write_packet(uart_coll, special_packet);
+    */
 }
 
-void set_axis_value(com_packet_t* packet)   {
-    if(packet->packet_type==COM_PACKET_POS) {
-        uint8_t axis = packet->payload[0];
-        switch(axis) {
-            case axis_pitch:
-                if(!cyclic_connected)   {
-                    cyclic_connected = true;
-                    set_var_pitch_is_connected(true);
-                    set_var_pitch_axis_disabled(false);
-                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                }
-                memcpy(&cyclic_report.pitch, &packet->payload[1], sizeof(cyclic_report.pitch)); 
-                set_var_pitch_axis_value(cyclic_report.pitch);
-                break;
-            case axis_roll:
-                if(!cyclic_connected)   {
-                    cyclic_connected = true;
-                    set_var_roll_is_connected(true);
-                    set_var_roll_axis_disabled(false);
-                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                }
-                memcpy(&cyclic_report.roll, &packet->payload[1], sizeof(cyclic_report.roll)); 
-                set_var_roll_axis_value(cyclic_report.roll);
-                break;
-            case axis_thrust:
-                if(!collective_connected)   {
-                    collective_connected = true;
-                    set_var_thrust_is_connected(true);
-                    set_var_thrust_axis_disabled(false);
-                    com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                }
-                memcpy(&coll_report.thrust, &packet->payload[1], sizeof(coll_report.thrust)); 
-                set_var_thrust_axis_value(coll_report.thrust);
-                break;
-            case axis_yaw:
-                if(!pedals_connected)   {
-                    pedals_connected = true;
-                    set_var_yaw_is_connected(true);
-                    set_var_yaw_axis_disabled(false);
-                    com_packet_create_cmd(special_packet, COM_ADDR_PEDAL, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                }
-                memcpy(&pedal_report.yaw, &packet->payload[1], sizeof(pedal_report.yaw)); 
-                set_var_yaw_axis_value(pedal_report.yaw);
-                break;
-            default:
-                break;
-       }
-    }
-    else if(packet->packet_type==COM_PACKET_NORMAL) {
-        uint8_t dev = packet->src_addr;
-        switch(dev) {
+void set_axis_values(axis_union_t* handle)   {
+    switch(handle->addr)    {
             case COM_ADDR_CYCLIC:
-                if(!cyclic_connected)   {
-                    set_var_pitch_is_connected(true);
-                    set_var_pitch_axis_disabled(false);
-                    set_var_roll_is_connected(true);
-                    set_var_roll_axis_disabled(false);
-                    uint8_t axis = axis_pitch;
-                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                    axis = axis_roll;
-                    com_packet_create_cmd(special_packet, COM_ADDR_CYCLIC, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                }
-                memcpy(&cyclic_report, packet->payload, packet->payload_length-packet->padding); 
-                set_var_pitch_axis_value(cyclic_report.pitch);
-                set_var_roll_axis_value(cyclic_report.roll);
+                set_var_pitch_axis_value(handle->report.cyclic->pitch);
+                set_var_roll_axis_value(handle->report.cyclic->roll);
                 break;
             case COM_ADDR_COLL:
-                if(!collective_connected)   {
-                    collective_connected = true;
-                    set_var_thrust_is_connected(true);
-                    set_var_thrust_axis_disabled(false);
-                    uint8_t axis = axis_thrust;
-                    com_packet_create_cmd(special_packet, COM_ADDR_COLL, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                }
-                memcpy(&coll_report, packet->payload, packet->payload_length-packet->padding); 
-                set_var_thrust_axis_value(coll_report.thrust);
+                set_var_thrust_axis_value(handle->report.collective->thrust);
                 break;
             case COM_ADDR_PEDAL:
-                if(!pedals_connected)   {
-                    pedals_connected = true;
-                    set_var_yaw_is_connected(true);
-                    set_var_yaw_axis_disabled(false);
-                    uint8_t axis = axis_yaw;
-                    com_packet_create_cmd(special_packet, COM_ADDR_PEDAL, CMD_GET_CAL, &axis, sizeof(axis));
-                    uart_write_packet(uart_coll, special_packet);
-                }
-                memcpy(&pedal_report, packet->payload, packet->payload_length-packet->padding); 
-                set_var_yaw_axis_value(pedal_report.yaw);
-                break;
+                set_var_yaw_axis_value(handle->report.pedal->yaw);
             default:
-                break;
-       }
+                return;
+
     }
+
 }
 
 void set_axis_calibrations(com_packet_t* packet)    {
-    uint8_t axis = packet->payload[0];
+    uint8_t axis = packet->payload[COM_PACKET_AXIS_OFFSET];
     switch(axis) {
         case axis_pitch:
-            set_calibration(&pitch.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+            set_calibration(&pitch.calibration, &packet->payload[COM_PACKET_DATA_OFFSET], sizeof(axis_calibration_factors_t));
+            log_info("%sPitch calibration received: min %d, max %d, zero %d", LOG_PREFIX,pitch.calibration.physical_min, pitch.calibration.physical_max, pitch.calibration.zero);
             break;
         case axis_roll:
-            set_calibration(&roll.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+            set_calibration(&roll.calibration, &packet->payload[COM_PACKET_DATA_OFFSET], sizeof(axis_calibration_factors_t));
+            log_info("%sRoll calibration received: min %d, max %d, zero %d", LOG_PREFIX, roll.calibration.physical_min, roll.calibration.physical_max, roll.calibration.zero);
             break;
         case axis_yaw:
-            set_calibration(&yaw.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+            set_calibration(&yaw.calibration, &packet->payload[COM_PACKET_DATA_OFFSET], sizeof(axis_calibration_factors_t));
+            log_info("%sYaw calibration received: min %d, max %d, zero %d", LOG_PREFIX, yaw.calibration.physical_min, yaw.calibration.physical_max, yaw.calibration.zero);
             break;
-    case axis_thrust:
-            set_calibration(&thrust.calibration, &packet->payload[1], sizeof(axis_calibration_factors_t));
+        case axis_thrust:
+            set_calibration(&thrust.calibration, &packet->payload[COM_PACKET_DATA_OFFSET], sizeof(axis_calibration_factors_t));
+            log_info("%sThrust calibration received: min %d, max %d, zero %d", LOG_PREFIX,thrust.calibration.physical_min, thrust.calibration.physical_max, thrust.calibration.zero);
             break;
     }
 }
 
-void update_uart_port(uart_port_t* port) {
-    /*
-     *  This is an ugly nested logic function. I thought about trying to split 
-     *  it up and make it easier to read, but I opted instead to just put it all
-     *  in this one function to avoid making further abstractions.
-     */
+com_response_t command_cb(com_packet_t* command, com_packet_t* reply)   {
+    com_response_t response = COM_RESP_NACK;
+    switch(com_packet_get_cmd(command)) {
+        case CMD_GET_POS:
+        case CMD_GET_CAL: 
+        case CMD_SET_CAL:
+        case CMD_GET_DEVS:
+        case CMD_GET_ALPHA:
+        case CMD_SET_ALPHA:
+        case CMD_STEP_ON:
+        case CMD_STEP_OFF:
+        case CMD_CDR_EN:
+        case CMD_CDR_DS:
+        case CMD_BAD_CMD:
+            response = COM_RESP_NACK;
+            break;
+    }
+    return response;
+}
+
+static void request_calibration(axis_union_t* axis)   {
+
+    if(axis->addr!=COM_ADDR_CYCLIC) {
+        set_axis_connection(axis->handle->axis, true);
+        com_port_send_cmd(&coll_port, axis->addr , CMD_GET_CAL, &axis->handle->axis, sizeof(axis->handle->axis));
+    }
+    else    {
+        uint8_t temp = pitch.axis;
+        com_port_send_cmd(&coll_port, axis->addr , CMD_GET_CAL, &temp, sizeof(temp));
+        temp = roll.axis;
+        com_port_send_cmd(&coll_port, axis->addr , CMD_GET_CAL, &temp, sizeof(temp));
+    }
+}
+
+void data_cb(com_packet_t* packet)  {
+
+    axis_union_t* axis = NULL;
+    if(packet->packet_type==COM_PACKET_NORMAL)  {
+        switch (packet->src_addr) {
+            case COM_ADDR_CYCLIC:
+                axis = &pitch_axis;
+                break;
+            case COM_ADDR_COLL:
+                axis = &thrust_axis;
+                break;
+            case COM_ADDR_PEDAL:
+                axis = &yaw_axis;
+                break;
+            default:
+                return;
+        
+        }
+    }
+    else    {
+        switch (packet->payload[COM_PACKET_AXIS_OFFSET]) {
+            case axis_pitch:
+                axis = &pitch_axis;
+                break;
+            case axis_roll:
+                axis = &roll_axis;
+                break;
+            case axis_thrust:
+                axis = &thrust_axis;
+                break;
+            case axis_yaw:
+                axis = &yaw_axis;
+                break;
+            default:
+                return;
+        
+        }
+    }
+    switch(packet->packet_type) {
+        case COM_PACKET_NORMAL:
+            if(false==axis->handle->is_connected)   {
+                set_axis_connection(axis->handle->axis, true);
+                request_calibration(axis);
+            }
+            memcpy(axis->report.raw, packet->payload, packet->payload_length-packet->padding); 
+            set_axis_values(axis);
+            break;
+        case COM_PACKET_POS:
+            if(false==axis->handle->is_connected)   {
+                set_axis_connection(axis->handle->axis, true);
+                request_calibration(axis);
+            }
+            memcpy(axis->report.raw, &packet->payload[COM_PACKET_DATA_OFFSET], packet->payload_length-packet->padding-COM_PACKET_DATA_OFFSET); 
+            set_axis_values(axis);
+            break;
+        case COM_PACKET_CAL_FACTOR:
+            set_axis_calibrations(packet);
+            break;
+        case COM_PACKET_DEVICES:
+            break;
+        default:
+            break;
+
+    }
+}
+
+/*
     if (uart_update(port->uart) == UART_RX_FAIL) {
         return;
     }
@@ -708,16 +761,8 @@ void update_uart_port(uart_port_t* port) {
         memcpy(port->lpacket, port->cpacket, sizeof(com_packet_t));
     }
 }
+*/
 
-void send_ack(com_addr_t addr, uart_handle_t* uart)  {
-      com_packet_create_special(special_packet, addr, COM_PACKET_ACK,0,0);
-      uart_write_packet(uart, special_packet);
-}
-
-void send_nack(com_addr_t addr, uart_handle_t* uart)  {
-      com_packet_create_special(special_packet, addr, COM_PACKET_NACK,0,0);
-      uart_write_packet(uart, special_packet);
-}
 
 PUTCHAR_PROTOTYPE {
 	/* Place your implementation of fputc here */

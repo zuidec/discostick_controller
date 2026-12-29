@@ -574,7 +574,7 @@ ui_axis_handle_t* get_ui_axis_handle(axis_t value)    {
     return ret;
 }
 
-void init_axis_handle(axis_handle_t* handle, axis_t axis)    {
+void init_ui_axis_handle(axis_handle_t* handle, axis_t axis)    {
     ui_axis_handle_t* ui_handle = get_ui_axis_handle(axis);
     switch(axis)    {
         case axis_pitch:

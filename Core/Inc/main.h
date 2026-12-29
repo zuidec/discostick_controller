@@ -95,7 +95,6 @@ void Error_Handler(void);
 
 /* USER CODE BEGIN Private defines */
 /* USER CODE END Private defines */
-#define RX_BUFFER_SIZE 1024
 
 #ifdef __cplusplus
 }
