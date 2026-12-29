@@ -85,22 +85,6 @@ Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_uart.c \
 Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_uart_ex.c \
 Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_crc.c \
 Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_crc_ex.c \
-Drivers/discostick_common/Src/axis_control.c \
-Drivers/discostick_common/Src/bitutils.c \
-Drivers/discostick_common/Src/com_packet.c \
-Drivers/discostick_common/Src/dev_id_strings.c \
-Drivers/discostick_common/Src/fifo.c \
-Drivers/discostick_common/Src/input_filter.c \
-Drivers/discostick_common/Src/lfs_conf.c \
-Drivers/discostick_common/Src/logger.c \
-Drivers/discostick_common/Src/nanoprintf.c \
-Drivers/discostick_common/Src/qspi_bus.c \
-Drivers/discostick_common/Src/spi_bus.c \
-Drivers/discostick_common/Src/stepper.c \
-Drivers/discostick_common/Src/uart.c \
-Drivers/discostick_common/Src/w25qxx.c \
-Drivers/discostick_common/3rd_party/littlefs/lfs.c \
-Drivers/discostick_common/3rd_party/littlefs/lfs_util.c \
 Drivers/ft6336u/ft6336.c \
 Drivers/ft6336u/ft6336_reg.c \
 Drivers/ui/actions.c \
@@ -111,6 +95,10 @@ Drivers/ui/ui.c \
 Drivers/ui/vars.c \
 Drivers/ui/fonts/ui_font_cdu_font_20.c \
 Drivers/ui/fonts/ui_font_viper_disp_font_bold_14.c \
+
+DISCO_DIR = Drivers/discostick_common
+include $(DISCO_DIR)/sources.mk
+C_SOURCES += $(addprefix $(DISCO_DIR)/,$(DISCO_COMMON_SRCS) $(DISCO_COMMON_3P_SRCS))
 
 include Drivers/lvgl/lvgl.mk
 LVGL_PATH = Drivers/lvgl
@@ -183,6 +171,7 @@ AS_INCLUDES += $(AFLAGS)
 
 # C includes
 C_INCLUDES =  \
+-I. \
 -ICore/Inc \
 -IDrivers/STM32H7xx_HAL_Driver/Inc \
 -IDrivers/STM32H7xx_HAL_Driver/Inc/Legacy \
@@ -262,6 +251,11 @@ $(BUILD_DIR):
 #######################################
 # clean up
 #######################################
+.PHONY: all flash clean
+
+flash: all
+	bash $(DISCO_DIR)/scripts/flash.sh $(BUILD_DIR)/$(TARGET).elf controller
+
 clean:
 	-rm -fR $(BUILD_DIR)
   
