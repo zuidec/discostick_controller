@@ -480,8 +480,17 @@ void init_axis(axis_union_t* handle, axis_t axis, bool connected)   {
 void init_filesystem(void)  {
     HAL_Delay(10); // Give flash module some time to come up
     qspi_bus_init(&f_handle, &qspi_ctx);
-    if(init_flashfs(&f_handle)<0)	{
-    	log_error("%sFailed to initialize filesystem. It may need to be reformatted.\nReformat now? [y/n]:", LOG_PREFIX);
+    int32_t result = init_flashfs(&f_handle);
+    if(result==W25Q_ERR_BADID)  {
+        log_error("%sWrong flash chip or config. Cannot continue, halting execution.", LOG_PREFIX);
+        HARDFAULT_HANDLING_ASM();
+    }
+    else if(result==W25Q_ERR_TIMEOUT)  {
+        log_error("%sTimed out during flash init. Cannot continue, halting execution.", LOG_PREFIX);
+        HARDFAULT_HANDLING_ASM();
+    }
+    else if(result < 0)	{
+        log_error("%sFailed to initialize filesystem. It may need to be reformatted.\nReformat now? [y/n]:", LOG_PREFIX);
         HAL_Delay(10);
         uint8_t response[1] = {0};
         HAL_UART_AbortReceive(&huart3);
@@ -506,7 +515,7 @@ void init_filesystem(void)  {
         
    uint8_t temp[sizeof(struct config_t)] = {0}; 
     console_config.version = 1;
-      int32_t result = read_file(CFG_FILENAME, temp, sizeof(temp));
+      result = read_file(CFG_FILENAME, temp, sizeof(temp));
       if(result == -2)  {   // LFS_ERR_NO_ENT defined in lfs.h
           log_warning("%sNo entry when opening console configuration, attempting to create file now...",LOG_PREFIX); 
           console_config.log_uart = uart_selector_UART3;
