@@ -72,6 +72,9 @@ void init_ui_axis_handle(axis_handle_t*, axis_t);
 void set_vars_details_preload(axis_handle_t*);
 void set_vars_details_unload(void);
 void update_vars_details(axis_handle_t*);
+void calibration_raw_received(axis_t axis, uint16_t raw);
+bool calibration_is_active(void);
+
  
 
 

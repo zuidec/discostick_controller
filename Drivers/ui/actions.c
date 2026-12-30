@@ -46,7 +46,12 @@ void action_load_screen_main(lv_event_t * e)    {
 #define CYCLIC_BOX_WIDTH (int32_t)(20)
 #define CYCLIC_BOX_X_BASE (int32_t)(153)
 #define CYCLIC_BOX_Y_BASE (int32_t)(170)
+#define CALIBRATION_TIMEOUT (250)
+
 const float cyc_box_step_size = (AXIS_LINE_LENGTH - CYCLIC_BOX_WIDTH) / 2048.0f;
+
+static bool calibration_active = false;
+static uint32_t last_raw_time = 0;
 
 static void calibration_preload(axis_t cur_axis)    {
     ui_axis_handle_t *handle = get_ui_axis_handle(cur_axis);
@@ -54,12 +59,15 @@ static void calibration_preload(axis_t cur_axis)    {
         log_error("ui_axis_handle_t pointer is NULL!");
         return;
     }
+    set_var_calibration_save_btn_disabled(true);
     set_var_selected_axis(cur_axis);
     handle->instructions->current_step = 0;
     set_var_calibration_scr_instruction(handle->instructions->step_one);
     set_var_calibration_first_value(0);
     set_var_calibration_second_value(0);
     set_var_calibration_zero(0);
+    calibration_active = true;
+    last_raw_time = 0;
 }
 
 static void details_preload(axis_t cur_axis)    {
@@ -215,18 +223,21 @@ void action_calibration_next(lv_event_t * e)    {
             set_var_calibration_scr_instruction(null_axis);
             return;
         }
-        else if(ui_handle->instructions->current_step ==0)  {
-            set_var_calibration_first_value(ui_handle->axis_value);
+        if(ui_handle->instructions->current_step < 3 && HAL_GetTick() - last_raw_time >= CALIBRATION_TIMEOUT)    {
+            return;
+        }
+        if(ui_handle->instructions->current_step ==0)  {
+            //set_var_calibration_first_value(ui_handle->axis_value);
             ui_handle->instructions->current_step = 1;
             set_var_calibration_scr_instruction(ui_handle->instructions->step_two);
         }
         else if(ui_handle->instructions->current_step == 1)    {
-            set_var_calibration_second_value(ui_handle->axis_value);
+            //set_var_calibration_second_value(ui_handle->axis_value);
             ui_handle->instructions->current_step = 2;
             set_var_calibration_scr_instruction(ui_handle->instructions->step_three);
         }
         else if(ui_handle->instructions->current_step == 2)    {
-            set_var_calibration_zero(ui_handle->axis_value);
+            //set_var_calibration_zero(ui_handle->axis_value);
             ui_handle->instructions->current_step = 3;
             cur_handle->calibration.physical_max = get_var_calibration_first_value();
             cur_handle->calibration.physical_min = get_var_calibration_second_value();
@@ -251,6 +262,7 @@ void action_calibration_save(lv_event_t * e)    {
         set_var_calibration_first_value(0);
         set_var_calibration_second_value(0);
         set_var_calibration_zero(0);
+        calibration_active = false;
         loadScreen(SCREEN_ID_MAIN);
     }
 }
@@ -262,9 +274,28 @@ void action_calibration_back(lv_event_t *e) {
         set_var_calibration_first_value(0);
         set_var_calibration_second_value(0);
         set_var_calibration_zero(0);
+        calibration_active = false;
         loadScreen(SCREEN_ID_MAIN);
     }
 }
+
+bool calibration_is_active(void)    {
+    return calibration_active;
+}
+
+void calibration_raw_received(axis_t axis, uint16_t raw)    {
+    if(!calibration_active || axis != get_var_selected_axis())    {
+        return;
+    }
+    last_raw_time = HAL_GetTick();
+    switch(get_ui_axis_handle(axis)->instructions->current_step)    {
+        case 0: set_var_calibration_first_value(raw);  break;
+        case 1: set_var_calibration_second_value(raw); break;
+        case 2: set_var_calibration_zero(raw);         break;
+        default: break;
+    }
+}
+
 /*
  *
  *  Details screen actions

@@ -112,6 +112,7 @@ char second_value_label[AXIS_LABEL_LEN] = "0\0";
 char calibration_first_value_label[AXIS_LABEL_LEN] = {0};
 char calibration_second_value_label[AXIS_LABEL_LEN] = {0};
 char calibration_zero_label[AXIS_LABEL_LEN] = {0};
+char calibration_current_value_label[AXIS_LABEL_LEN] = "0";
 
 /*
  *
@@ -485,6 +486,14 @@ const char *get_var_calibration_zero_label()    {
 void set_var_calibration_zero_label(const char *value)  {
 
     npf_snprintf(calibration_zero_label,AXIS_LABEL_LEN, "%s", value);
+}
+
+const char *get_var_calibration_current_value_label()    {
+    return calibration_current_value_label;
+}
+
+void set_var_calibration_current_value_label(const char *value)  {
+    npf_snprintf(calibration_current_value_label, AXIS_LABEL_LEN, "%s", value);
 }
 bool get_var_calibration_save_btn_disabled()    {
     return calibration_save_btn_disabled;
