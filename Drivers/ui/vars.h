@@ -73,7 +73,8 @@ enum FlowGlobalVariables {
     FLOW_GLOBAL_VARIABLE_THRUST_AXIS_DISABLED = 43,
     FLOW_GLOBAL_VARIABLE_YAW_AXIS_DISABLED = 44,
     FLOW_GLOBAL_VARIABLE_CALIBRATION_ZERO_LABEL = 45,
-    FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_NEG_LABEL = 46
+    FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_NEG_LABEL = 46,
+    FLOW_GLOBAL_VARIABLE_CALIBRATION_CURRENT_VALUE_LABEL = 47
 };
 
 // Native global variables
@@ -172,7 +173,8 @@ extern const char *get_var_calibration_zero_label();
 extern void set_var_calibration_zero_label(const char *value);
 extern const char *get_var_details_step_size_neg_label();
 extern void set_var_details_step_size_neg_label(const char *value);
-
+extern const char *get_var_calibration_current_value_label();
+extern void set_var_calibration_current_value_label(const char *value);
 
 #ifdef __cplusplus
 }

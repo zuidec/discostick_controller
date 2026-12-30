@@ -38,9 +38,6 @@ extern void action_details_msg_box_true(lv_event_t * e);
 extern void action_system_reboot(lv_event_t * e);
 extern void action_update_cyclic_box(lv_event_t * e);
 
-    
-
-
 #ifdef __cplusplus
 }
 #endif

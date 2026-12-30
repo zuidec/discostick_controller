@@ -83,8 +83,6 @@ lv_style_t *get_style_cdu_checkbox_INDICATOR_CHECKED();
 void add_style_cdu_checkbox(lv_obj_t *obj);
 void remove_style_cdu_checkbox(lv_obj_t *obj);
 
-
-
 #ifdef __cplusplus
 }
 #endif
