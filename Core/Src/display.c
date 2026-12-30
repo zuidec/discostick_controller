@@ -72,6 +72,12 @@ static void disp_cs_disable(void) {
 	HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_SET);
 }
 
+static void disp_spi_config(uint32_t data_size, uint32_t prescaler)  {
+    hspi2.Init.DataSize = data_size;    
+    hspi2.Init.BaudRatePrescaler = prescaler;
+    MODIFY_REG(hspi2.Instance->CFG1, SPI_CFG1_DSIZE | SPI_CFG1_MBR, data_size | prescaler);
+}
+
 void disp_test(void) {
 	//lv_obj_t *label = lv_label_create(lv_screen_active());
 	//lv_label_set_text(label, "Hello LVGL!");
@@ -174,8 +180,9 @@ static void disp_send_cmd(lv_display_t *disp, const uint8_t *cmd,
 		;;
 	}
 	/* Set the SPI in 8-bit mode */
-	hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
-	HAL_SPI_Init(&hspi2);
+	//hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
+	//HAL_SPI_Init(&hspi2);
+    disp_spi_config(SPI_DATASIZE_8BIT, SPI_BAUDRATEPRESCALER_2);
 	//disp_cs_enable();
 	disp_set_rs_cmd();
 	if (HAL_SPI_Transmit(&hspi2, cmd, cmd_size, BUS_SPI_POLL_TIMEOUT)
@@ -195,9 +202,10 @@ static void disp_send_cmd_byte(const uint8_t *cmd) {
 		;;
 	}
 	/* Set the SPI in 8-bit mode */
-	hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
+	//hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
     //hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
-	HAL_SPI_Init(&hspi2);
+	//HAL_SPI_Init(&hspi2);
+    disp_spi_config(SPI_DATASIZE_8BIT, SPI_BAUDRATEPRESCALER_2);
 	//disp_cs_enable();
 	disp_set_rs_cmd();
 	HAL_SPI_Transmit(&hspi2, cmd, sizeof(uint8_t), BUS_SPI_POLL_TIMEOUT);
@@ -214,16 +222,18 @@ static void disp_send_color(lv_display_t *disp, const uint8_t *cmd,
 		;; /* wait until previous transfer is finished */
 	}
 
-	hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
-	HAL_SPI_Init(&hspi2);
+	//hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
+	//HAL_SPI_Init(&hspi2);
+    disp_spi_config(SPI_DATASIZE_8BIT, SPI_BAUDRATEPRESCALER_2);
 	//disp_cs_enable();
 	disp_set_rs_cmd();
 	if (HAL_SPI_Transmit(&hspi2, cmd, cmd_size, BUS_SPI_POLL_TIMEOUT)
 	        == HAL_OK) {
 		disp_set_rs_data();
 		/* Set the SPI in 16-bit mode to match endianness */
-		hspi2.Init.DataSize = SPI_DATASIZE_16BIT;
-		HAL_SPI_Init(&hspi2);
+		//hspi2.Init.DataSize = SPI_DATASIZE_16BIT;
+		//HAL_SPI_Init(&hspi2);
+        disp_spi_config(SPI_DATASIZE_16BIT, SPI_BAUDRATEPRESCALER_2);
 		lcd_spi.busy = 1;
 		//SCB_CleanInvalidateDCache();
 		uint32_t tx_size = param_size / 2;
@@ -295,9 +305,10 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 	data[6] = (area->y2 >> 8) & 0xFF;
 	data[7] = area->y2 & 0xFF;
 	/* Set the SPI in 8-bit mode */
-	hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
+	//hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
     //hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
-	HAL_SPI_Init(&hspi2);
+	//HAL_SPI_Init(&hspi2);
+    disp_spi_config(SPI_DATASIZE_8BIT, SPI_BAUDRATEPRESCALER_2);
 	//disp_cs_enable();
 	disp_set_rs_cmd();
 	if (HAL_SPI_Transmit(&hspi2, &disp_cmds.caset, sizeof(disp_cmds.caset), BUS_SPI_POLL_TIMEOUT)
@@ -329,9 +340,10 @@ void disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
 		disp_set_rs_data();
 		//SCB_CleanInvalidateDCache();
 
-        hspi2.Init.DataSize = SPI_DATASIZE_16BIT;
+        //hspi2.Init.DataSize = SPI_DATASIZE_16BIT;
         //hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_4;
-        HAL_SPI_Init(&hspi2);
+        //HAL_SPI_Init(&hspi2);
+        disp_spi_config(SPI_DATASIZE_16BIT, SPI_BAUDRATEPRESCALER_2);
 		HAL_StatusTypeDef res = HAL_SPI_Transmit_DMA(&hspi2, (uint8_t*)px_map, size);
 		if (HAL_OK != res) {
 			lcd_spi.dma_start_fail_count++;
