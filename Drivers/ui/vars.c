@@ -23,24 +23,28 @@ const char UART2_LABEL[6] = "UART2\0";
 const char UART3_LABEL[6] = "UART3\0";
 const char UART4_LABEL[6] = "UART4\0";
 const char default_instruction[6] = "ERROR\0";
-calibration_instructions_t pitch_instructions = { .step_one = "Push cyclic all the way forward\0",
+calibration_instructions_t pitch_instructions = { 
+    .step_one = "Push cyclic all the way forward\0",
     .step_two = "Push cyclic all the way back\0",
     .step_three = "Center the cyclic on the pitch axis\0",
     .complete = "Calibration complete\0",
 };
-calibration_instructions_t roll_instructions = { .step_one = "Push cyclic all the way left\0",
+calibration_instructions_t roll_instructions = { 
+    .step_one = "Push cyclic all the way left\0",
     .step_two = "Push cyclic all the way right\0",
     .step_three = "Center the cyclic on the roll axis\0",
     .complete = "Calibration complete\0",
 };
-calibration_instructions_t yaw_instructions = { .step_one = "Push right pedal all the way forward\0",
+calibration_instructions_t yaw_instructions = { 
+    .step_one = "Push right pedal all the way forward\0",
     .step_two = "Push left pedal all the way forward\0",
     .step_three = "Center the pedals\0",
     .complete = "Calibration complete\0",
 };
-calibration_instructions_t thrust_instructions = { .step_one = "Push thrust all the way down\0",
-    .step_two = "Pull thrust all the way up\0",
-    .step_three = "Push thrust all the way down\0",
+calibration_instructions_t thrust_instructions = { 
+    .step_one = "Pull thrust all the way up\0",
+    .step_two = "Push thrust all the way down\0",
+    .step_three = "Keep thrust all the way down\0",
     .complete = "Calibration complete\0",
 };
 

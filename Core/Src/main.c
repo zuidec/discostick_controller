@@ -91,6 +91,7 @@ axis_handle_t pitch, roll, yaw, thrust;
 typedef struct{
     axis_handle_t* handle;
     com_addr_t addr;
+    uint16_t axis_raw;
     union   {
         uint8_t* raw;
         cyclic_report_t* cyclic;
@@ -151,8 +152,10 @@ void init_axis(axis_union_t*, axis_t, bool);
 void get_connected_devices(void);
 void set_axis_calibrations(com_packet_t*);
 void request_calibrations(com_port_t* port);
+static void poll_calibration(void);
 static void set_axis_values(axis_union_t*); 
 static void set_axis_connection(axis_t,bool);
+static com_addr_t get_axis_addr(uint8_t axis);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -289,6 +292,7 @@ int main(void)
 
 		com_port_update(&coll_port);
 		uart_update(uart_log);
+        poll_calibration();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -460,16 +464,19 @@ void init_axis(axis_union_t* handle, axis_t axis, bool connected)   {
             set_axis_connection(axis, connected);
             handle->addr = COM_ADDR_CYCLIC;
             handle->report.cyclic = &cyclic_report;
+            handle->axis_raw = 0;
             break;
         case axis_thrust:
             set_axis_connection(axis, connected);
             handle->addr = COM_ADDR_COLL;
             handle->report.collective = &coll_report;
+            handle->axis_raw = 0;
             break;
         case axis_yaw:
             set_axis_connection(axis, connected);
             handle->addr = COM_ADDR_PEDAL;
             handle->report.pedal = &pedal_report;
+            handle->axis_raw = 0;
             break;
         default: 
             break;
@@ -630,6 +637,16 @@ com_response_t command_cb(com_packet_t* command, com_packet_t* reply)   {
     return response;
 }
 
+static com_addr_t get_axis_addr(uint8_t axis)    {
+    switch(axis)    {
+        case axis_pitch:
+        case axis_roll:     return COM_ADDR_CYCLIC;
+        case axis_yaw:      return COM_ADDR_PEDAL;
+        case axis_thrust:   return COM_ADDR_COLL;
+        default:            return COM_ADDR_NONE;
+    }
+}
+
 static void request_calibration(axis_union_t* axis)   {
 
     if(axis->addr!=COM_ADDR_CYCLIC) {
@@ -642,6 +659,32 @@ static void request_calibration(axis_union_t* axis)   {
         temp = roll.axis;
         com_port_send_cmd(&coll_port, axis->addr , CMD_GET_CAL, &temp, sizeof(temp));
     }
+}
+
+
+void upload_calibration_factors(axis_handle_t* handle)    {
+    com_addr_t dest = get_axis_addr(handle->axis);
+    if(dest == COM_ADDR_NONE)    {
+        return;
+    }
+    uint8_t data[sizeof(axis_calibration_factors_t) + sizeof(uint8_t)];
+    data[COM_PACKET_AXIS_OFFSET] = handle->axis;
+    memcpy(&data[COM_PACKET_DATA_OFFSET], &handle->calibration, sizeof(axis_calibration_factors_t));
+    com_port_send_cmd(&coll_port, dest, CMD_SET_CAL, data, sizeof(data));
+}
+
+static void poll_calibration(void)  {
+    static uint32_t last_request = 0;
+    if(!calibration_is_active() || coll_port.cmd.is_pending || HAL_GetTick() - last_request < 50)    {
+        return;
+    }
+    uint8_t axis = get_var_selected_axis();
+    com_addr_t dest = get_axis_addr(axis);
+    if(dest == COM_ADDR_NONE)    {
+        return;
+    }
+    last_request = HAL_GetTick();
+    com_port_send_cmd(&coll_port, dest, CMD_GET_POS, &axis, sizeof(axis));
 }
 
 void data_cb(com_packet_t* packet)  {
@@ -696,8 +739,13 @@ void data_cb(com_packet_t* packet)  {
                 set_axis_connection(axis->handle->axis, true);
                 request_calibration(axis);
             }
-            memcpy(axis->report.raw, &packet->payload[COM_PACKET_DATA_OFFSET], packet->payload_length-packet->padding-COM_PACKET_DATA_OFFSET); 
-            set_axis_values(axis);
+            if(packet->payload_length - packet->padding >= COM_PACKET_DATA_OFFSET + sizeof(axis->axis_raw))   {
+                memcpy(&axis->axis_raw, &packet->payload[COM_PACKET_DATA_OFFSET], sizeof(axis->axis_raw)); 
+                calibration_raw_received(axis->handle->axis, axis->axis_raw);
+            }
+            else    {
+                log_warning("%sPayload too small for POS from addr: 0x%02X, skipped", LOG_PREFIX, packet->src_addr);
+            }
             break;
         case COM_PACKET_CAL_FACTOR:
             set_axis_calibrations(packet);

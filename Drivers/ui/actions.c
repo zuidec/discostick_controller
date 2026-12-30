@@ -63,6 +63,7 @@ static void calibration_preload(axis_t cur_axis)    {
     set_var_selected_axis(cur_axis);
     handle->instructions->current_step = 0;
     set_var_calibration_scr_instruction(handle->instructions->step_one);
+    set_var_calibration_current_value_label("0");
     set_var_calibration_first_value(0);
     set_var_calibration_second_value(0);
     set_var_calibration_zero(0);
@@ -239,9 +240,9 @@ void action_calibration_next(lv_event_t * e)    {
         else if(ui_handle->instructions->current_step == 2)    {
             //set_var_calibration_zero(ui_handle->axis_value);
             ui_handle->instructions->current_step = 3;
-            cur_handle->calibration.physical_max = get_var_calibration_first_value();
-            cur_handle->calibration.physical_min = get_var_calibration_second_value();
-            cur_handle->calibration.zero = get_var_calibration_zero();
+            //cur_handle->calibration.physical_max = get_var_calibration_first_value();
+            //cur_handle->calibration.physical_min = get_var_calibration_second_value();
+            //cur_handle->calibration.zero = get_var_calibration_zero();
             set_var_calibration_scr_instruction(ui_handle->instructions->complete);
             set_var_calibration_save_btn_disabled(false);
         }
@@ -256,8 +257,18 @@ void action_calibration_save(lv_event_t * e)    {
             log_error("axis_handle_t pointer is NULL!");
             return;
         }
-        recalculate_calibration(&handle->calibration);
+        axis_calibration_factors_t new_cal = handle->calibration;
+        new_cal.physical_max = get_var_calibration_first_value();
+        new_cal.physical_min = get_var_calibration_second_value();
+        new_cal.zero = get_var_calibration_zero();
+        recalculate_calibration(&new_cal);
+        if(new_cal.physical_range == 0 || !verify_calibration(&new_cal))    {
+            log_error("Calibration is invalid, not saved");
+            return;
+        }
+        handle->calibration = new_cal;
         upload_calibration_factors(handle);
+
         set_var_selected_axis(axis_none);
         set_var_calibration_first_value(0);
         set_var_calibration_second_value(0);
@@ -294,6 +305,9 @@ void calibration_raw_received(axis_t axis, uint16_t raw)    {
         case 2: set_var_calibration_zero(raw);         break;
         default: break;
     }
+    char buf[16] = {0};
+    npf_snprintf(buf, sizeof(buf), "%u", raw);
+    set_var_calibration_current_value_label(buf);
 }
 
 /*

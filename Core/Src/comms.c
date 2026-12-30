@@ -7,14 +7,11 @@
 
 #include <stdbool.h>
 #include "comms.h"
+#include "com_port.h"
 #include "ui_types.h"
 #include "calibration.h"
 
 bool load_calibration_factors(axis_handle_t* handle)    {
 
     return true;
-}
-
-void upload_calibration_factors(axis_handle_t* handle)    {
-
 }
