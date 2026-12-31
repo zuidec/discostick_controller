@@ -600,6 +600,9 @@ void set_axis_calibrations(com_packet_t* packet) {
             log_info("%sThrust calibration received: min %d, max %d, zero %d", LOG_PREFIX, thrust.calibration.physical_min, thrust.calibration.physical_max, thrust.calibration.zero);
             break;
     }
+    if(axis == get_var_selected_axis()) {
+        update_vars_details(get_axis_handle(axis));
+    }
 }
 
 com_response_t command_cb(com_packet_t* command, com_packet_t* reply) {

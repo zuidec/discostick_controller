@@ -11,6 +11,9 @@
 #include "logger.h"
 #include "vars.h"
 #include "ui_types.h"
+#include "screens.h"
+
+#define LOG_PREFIX "[ui]"
 
 #define AXIS_LABEL_LEN 16
 /*
@@ -790,9 +793,15 @@ void set_var_details_stepper_is_enabled(bool value) {
     details_stepper_enabled = value;
 }
 
+static void update_zero_button(const axis_handle_t* handle) {
+    bool disabled = handle->calibration.is_inferred_zero;
+    lv_obj_set_state(lv_obj_get_parent(objects.d_zero_label), LV_STATE_DISABLED, disabled);
+    lv_obj_set_state(objects.d_zero_label, LV_STATE_DISABLED, disabled);
+}
+
 void set_vars_details_preload(axis_handle_t* handle) {
     if(handle == NULL) {
-        log_error("axis_handle_t pointer is NULL!");
+        log_error("%saxis_handle_t pointer is NULL!", LOG_PREFIX);
         return;
     }
     npf_snprintf(details_physical_max_label, AXIS_LABEL_LEN, "%d", handle->calibration.physical_max);
@@ -809,6 +818,7 @@ void set_vars_details_preload(axis_handle_t* handle) {
     npf_snprintf(details_is_symmetric_label, AXIS_LABEL_LEN, "%s", handle->calibration.is_symmetric ? "TRUE\0" : "FALSE\0");
     npf_snprintf(details_is_inferred_zero_label, AXIS_LABEL_LEN, "%s", handle->calibration.is_inferred_zero ? "TRUE\0" : "FALSE\0");
     details_stepper_enabled = handle->motor.master_enable;
+    update_zero_button(handle);
 }
 
 void set_vars_details_unload(void) {
@@ -828,7 +838,7 @@ void set_vars_details_unload(void) {
 
 void update_vars_details(axis_handle_t* handle) {
     if(handle == NULL) {
-        log_error("axis_handle_t pointer is NULL!");
+        log_error("%saxis_handle_t pointer is NULL!", LOG_PREFIX);
         return;
     }
     npf_snprintf(details_physical_max_label, AXIS_LABEL_LEN, "%d", handle->calibration.physical_max);
@@ -845,4 +855,5 @@ void update_vars_details(axis_handle_t* handle) {
     npf_snprintf(details_is_symmetric_label, AXIS_LABEL_LEN, "%s", handle->calibration.is_symmetric ? "TRUE\0" : "FALSE\0");
     npf_snprintf(details_is_inferred_zero_label, AXIS_LABEL_LEN, "%s", handle->calibration.is_inferred_zero ? "TRUE\0" : "FALSE\0");
     details_stepper_enabled = handle->motor.master_enable;
+    update_zero_button(handle);
 }
