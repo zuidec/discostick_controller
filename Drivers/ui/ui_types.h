@@ -6,10 +6,10 @@
  */
 
 #ifndef UI_TYPES_H
-#define UI_TYPES_H	// BEGIN UI_TYPES_H
+#define UI_TYPES_H // BEGIN UI_TYPES_H
 
 #ifdef __cplusplus
-extern "C"  {
+extern "C" {
 #endif
 
 /*
@@ -26,10 +26,13 @@ extern "C"  {
  */
 
 typedef enum {
-	d_UART1 = 0, d_UART2 = 1, d_UART3 = 2, d_UART4 = 3
+    d_UART1 = 0,
+    d_UART2 = 1,
+    d_UART3 = 2,
+    d_UART4 = 3
 } uart_dropdown_value_t;
 
-typedef struct calibration_instructions_t   {
+typedef struct calibration_instructions_t {
     const char* step_one;
     uint32_t step_one_len;
     const char* step_two;
@@ -40,7 +43,6 @@ typedef struct calibration_instructions_t   {
     uint32_t complete_len;
     uint8_t current_step;
 } calibration_instructions_t;
-
 
 typedef struct ui_axis_handle_t {
     axis_t axis;
@@ -55,11 +57,9 @@ typedef struct {
 } uart_dropdown_item_t;
 
 typedef struct {
-	const char* label;
-	uart_dropdown_value_t selected_uart;
+    const char* label;
+    uart_dropdown_value_t selected_uart;
 } uart_dropdown_t;
-
-
 
 /*
  *	Function prototypes
@@ -75,11 +75,7 @@ void update_vars_details(axis_handle_t*);
 void calibration_raw_received(axis_t axis, uint16_t raw);
 bool calibration_is_active(void);
 
- 
-
-
-
 #ifdef __cplusplus
 }
 #endif
-#endif	// END UI_TYPES_H
+#endif // END UI_TYPES_H

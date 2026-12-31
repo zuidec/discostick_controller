@@ -11,7 +11,7 @@
 #include "ui_types.h"
 #include "calibration.h"
 
-bool load_calibration_factors(axis_handle_t* handle)    {
+bool load_calibration_factors(axis_handle_t* handle) {
 
     return true;
 }
