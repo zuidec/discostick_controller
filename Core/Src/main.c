@@ -690,7 +690,9 @@ static void poll_calibration(void)  {
 void data_cb(com_packet_t* packet)  {
 
     axis_union_t* axis = NULL;
-    if(packet->packet_type==COM_PACKET_NORMAL)  {
+    packet_type_t type = packet->packet_type;
+    // find handle by addr if normal
+    if(type == COM_PACKET_NORMAL)  {
         switch (packet->src_addr) {
             case COM_ADDR_CYCLIC:
                 axis = &pitch_axis;
@@ -706,6 +708,17 @@ void data_cb(com_packet_t* packet)  {
         
         }
     }
+    // take care of ack/nack/timeout since theres no axis
+    else if(type == COM_PACKET_ACK || type == COM_PACKET_NACK || type == COM_PACKET_TIMEOUT)  {
+        if(com_packet_get_cmd(&coll_port.cmd.packet) == CMD_SET_CAL)    {
+            uint8_t axis = coll_port.cmd.packet.payload[COM_PACKET_CMD_AXIS_OFFSET];
+            bool saved = (packet->packet_type == COM_PACKET_ACK);
+            log_info("%sCalibration %s", LOG_PREFIX, saved ? "saved successfully" : "save failed");
+            com_port_send_cmd(&coll_port, get_axis_addr(axis), CMD_GET_CAL, &axis, sizeof(axis));
+        }
+        return;
+    }
+    // otherwise find handle by axis
     else    {
         switch (packet->payload[COM_PACKET_AXIS_OFFSET]) {
             case axis_pitch:
@@ -725,7 +738,7 @@ void data_cb(com_packet_t* packet)  {
         
         }
     }
-    switch(packet->packet_type) {
+    switch(type) {
         case COM_PACKET_NORMAL:
             if(false==axis->handle->is_connected)   {
                 set_axis_connection(axis->handle->axis, true);
