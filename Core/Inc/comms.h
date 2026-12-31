@@ -37,6 +37,7 @@ extern "C"  {
 
 void upload_calibration_factors(axis_handle_t*);
 bool load_calibration_factors(axis_handle_t*);
+void send_stepper_command(uint8_t, bool);
 
 
 #ifdef __cplusplus

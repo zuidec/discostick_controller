@@ -582,6 +582,11 @@ void set_axis_values(axis_union_t* handle) {
 
 void set_axis_calibrations(com_packet_t* packet) {
     uint8_t axis = packet->payload[COM_PACKET_AXIS_OFFSET];
+    const uint32_t stepper_offset = COM_PACKET_DATA_OFFSET + sizeof(axis_calibration_factors_t);
+    axis_handle_t* handle = get_axis_handle(axis);
+    if(handle != NULL && packet->payload_length - packet->padding > stepper_offset) {
+        handle->motor.master_enable = packet->payload[stepper_offset];
+    }
     switch(axis) {
         case axis_pitch:
             set_calibration(&pitch.calibration, &packet->payload[COM_PACKET_DATA_OFFSET], sizeof(axis_calibration_factors_t));
@@ -653,6 +658,14 @@ static void request_calibration(axis_union_t* axis) {
     }
 }
 
+void send_stepper_command(uint8_t axis, bool enable) {
+    com_addr_t dest = get_axis_addr(axis);
+    if(dest == COM_ADDR_NONE) {
+        return;
+    }
+    com_port_send_cmd(&coll_port, dest, enable ? CMD_STEP_ON : CMD_STEP_OFF, &axis, sizeof(axis));
+}
+
 void upload_calibration_factors(axis_handle_t* handle) {
     com_addr_t dest = get_axis_addr(handle->axis);
     if(dest == COM_ADDR_NONE) {
@@ -700,13 +713,25 @@ void data_cb(com_packet_t* packet) {
     }
     // take care of ack/nack/timeout since theres no axis
     else if(type == COM_PACKET_ACK || type == COM_PACKET_NACK || type == COM_PACKET_TIMEOUT) {
-        if(com_packet_get_cmd(&coll_port.cmd.packet) == CMD_SET_CAL) {
-            uint8_t axis = coll_port.cmd.packet.payload[COM_PACKET_CMD_AXIS_OFFSET];
-            bool saved = (packet->packet_type == COM_PACKET_ACK);
-            log_info("%sCalibration %s", LOG_PREFIX, saved ? "saved successfully" : "save failed");
-            calibration_save_result(saved);
-            com_port_send_cmd(&coll_port, get_axis_addr(axis), CMD_GET_CAL, &axis, sizeof(axis));
+        cmd_type_t cmd = com_packet_get_cmd(&coll_port.cmd.packet);
+        bool success = (packet->packet_type == COM_PACKET_ACK);
+        uint8_t axis = coll_port.cmd.packet.payload[COM_PACKET_CMD_AXIS_OFFSET];
+        switch(cmd) {
+            case CMD_SET_CAL:
+                log_info("%sCalibration %s", LOG_PREFIX, success ? "saved successfully" : "save failed");
+                calibration_save_result(success);
+                break;
+            case CMD_STEP_OFF:
+            case CMD_STEP_ON:
+                log_info("%sStepper command %s", LOG_PREFIX, success ? "accepted" : "failed");
+                break;
+            default:
+                return;
         }
+        if(false == success && axis == get_var_selected_axis())    {
+            update_vars_details(get_axis_handle(axis));
+        }
+        com_port_send_cmd(&coll_port, get_axis_addr(axis), CMD_GET_CAL, &axis, sizeof(axis));
         return;
     }
     // otherwise find handle by axis

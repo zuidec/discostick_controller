@@ -508,8 +508,9 @@ void action_details_set_stepper(lv_event_t* e) {
             log_error("%saxis_handle_t pointer is NULL!", LOG_PREFIX);
             return;
         }
-        handle->motor.master_enable = get_var_details_stepper_is_enabled();
-        log_info("%sSet %s stepper to %s", LOG_PREFIX, ui_handle->axis_name, handle->motor.master_enable ? "enabled" : "disabled");
+        bool enable = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
+        log_info("%s%s %s stepper...", LOG_PREFIX, enable ? "Enabling" : "Disabling", ui_handle->axis_name);
+        send_stepper_command(handle->axis, enable);
     }
 }
 
