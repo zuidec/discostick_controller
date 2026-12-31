@@ -701,6 +701,7 @@ void data_cb(com_packet_t* packet) {
             uint8_t axis = coll_port.cmd.packet.payload[COM_PACKET_CMD_AXIS_OFFSET];
             bool saved = (packet->packet_type == COM_PACKET_ACK);
             log_info("%sCalibration %s", LOG_PREFIX, saved ? "saved successfully" : "save failed");
+            calibration_save_result(saved);
             com_port_send_cmd(&coll_port, get_axis_addr(axis), CMD_GET_CAL, &axis, sizeof(axis));
         }
         return;
@@ -755,69 +756,6 @@ void data_cb(com_packet_t* packet) {
             break;
     }
 }
-
-/*
-    if (uart_update(port->uart) == UART_RX_FAIL) {
-        return;
-    }
-    if(port->uart->unread_bytes > 0)	{
-        uint8_t temp[RX_BUFFER_SIZE] = {0};
-        uint32_t bytes_read =  fifo_peek_continuous(&port->uart->rx_fifo, temp, port->uart->unread_bytes, sizeof(temp));
-        com_packet_result_t result = com_packet_parse(port->cpacket,temp,bytes_read);
-        if(result.type == COM_PACKET_FALSE)	{
-            return;
-        }
-        com_addr_t recv_addr = port->cpacket->src_addr;
-
-        if(port->cpacket->dest_addr == dev_com_addr)    {
-            switch(result.type)  {
-              case COM_PACKET_NORMAL:
-                fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-                set_axis_value(port->cpacket);
-                send_ack(recv_addr,port->uart);
-                break;
-            case COM_PACKET_POS:
-                fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-                set_axis_value(port->cpacket);
-                send_ack(recv_addr,port->uart);
-                break;
-            case COM_PACKET_CAL_FACTOR:
-                fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-                set_axis_calibrations(port->cpacket);
-                break;
-          case COM_PACKET_CMD:
-              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-              send_ack(recv_addr,port->uart);
-              break;
-          case COM_PACKET_ACK:
-              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-              com_packet_clear(port->cpacket);
-              break;
-          case COM_PACKET_NACK:
-              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-              uart_write_packet(port->uart, port->lpacket);
-              break;
-          default:
-              fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-              break;
-                }
-        }
-        else if (port->cpacket->dest_addr == COM_ADDR_PEDAL)   {
-            fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-            uart_write_packet(uart_coll, port->cpacket);
-        }
-        else if (port->cpacket->dest_addr == COM_ADDR_COLL)    {
-            fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-            uart_write_packet(uart_coll, port->cpacket);
-        }
-        else if (port->cpacket->dest_addr == COM_ADDR_CYCLIC)    {
-            fifo_push_read_index(&port->uart->rx_fifo, result.bytes_consumed);
-            uart_write_packet(uart_coll, port->cpacket);
-        }
-        memcpy(port->lpacket, port->cpacket, sizeof(com_packet_t));
-    }
-}
-*/
 
 PUTCHAR_PROTOTYPE {
     /* Place your implementation of fputc here */

@@ -50,6 +50,7 @@ void action_load_screen_main(lv_event_t* e) {
 const float cyc_box_step_size = (AXIS_LINE_LENGTH - CYCLIC_BOX_WIDTH) / 2048.0f;
 
 static bool calibration_active = false;
+static bool calibration_saving = false;
 static uint32_t last_raw_time = 0;
 
 static void calibration_preload(axis_t cur_axis) {
@@ -63,10 +64,12 @@ static void calibration_preload(axis_t cur_axis) {
     handle->instructions->current_step = 0;
     set_var_calibration_scr_instruction(handle->instructions->step_one);
     set_var_calibration_current_value_label("0");
+    lv_label_set_text(objects.cal_next_btn, "-- next");
     set_var_calibration_first_value(0);
     set_var_calibration_second_value(0);
     set_var_calibration_zero(0);
     calibration_active = true;
+    calibration_saving = false;
     last_raw_time = 0;
 }
 
@@ -220,23 +223,21 @@ void action_calibration_next(lv_event_t* e) {
             return;
         }
         if(ui_handle->instructions->current_step == 0) {
-            // set_var_calibration_first_value(ui_handle->axis_value);
             ui_handle->instructions->current_step = 1;
             set_var_calibration_scr_instruction(ui_handle->instructions->step_two);
         }
         else if(ui_handle->instructions->current_step == 1) {
-            // set_var_calibration_second_value(ui_handle->axis_value);
             ui_handle->instructions->current_step = 2;
             set_var_calibration_scr_instruction(ui_handle->instructions->step_three);
         }
         else if(ui_handle->instructions->current_step == 2) {
-            // set_var_calibration_zero(ui_handle->axis_value);
             ui_handle->instructions->current_step = 3;
-            // cur_handle->calibration.physical_max = get_var_calibration_first_value();
-            // cur_handle->calibration.physical_min = get_var_calibration_second_value();
-            // cur_handle->calibration.zero = get_var_calibration_zero();
             set_var_calibration_scr_instruction(ui_handle->instructions->complete);
             set_var_calibration_save_btn_disabled(false);
+            lv_label_set_text(objects.cal_next_btn, "-- reset");
+        }
+        else if(!calibration_saving) {
+            calibration_preload(cur_axis);
         }
     }
 }
@@ -258,18 +259,24 @@ void action_calibration_save(lv_event_t* e) {
             log_error("Calibration is invalid, not saved");
             return;
         }
-        handle->calibration = new_cal;
-        upload_calibration_factors(handle);
-
-        set_var_selected_axis(axis_none);
-        set_var_calibration_first_value(0);
-        set_var_calibration_second_value(0);
-        set_var_calibration_zero(0);
-        calibration_active = false;
-        loadScreen(SCREEN_ID_MAIN);
+        axis_handle_t newhandle = *handle;
+        newhandle.calibration = new_cal;
+        calibration_active = false;     // stop polling
+        calibration_saving = true;
+        set_var_calibration_save_btn_disabled(true);
+        set_var_calibration_scr_instruction("Saving...");
+        upload_calibration_factors(&newhandle);
     }
 }
 
+void calibration_save_result(bool saved)    {
+    if(!calibration_saving)    {
+        return;     // user already left the screen
+    }
+    calibration_saving = false;
+    set_var_calibration_scr_instruction(saved ? "Calibration saved" : "Save failed, press save to retry");
+    set_var_calibration_save_btn_disabled(saved);
+}
 void action_calibration_back(lv_event_t* e) {
     lv_event_code_t event = lv_event_get_code(e);
     if(event == LV_EVENT_PRESSED) {
@@ -278,6 +285,7 @@ void action_calibration_back(lv_event_t* e) {
         set_var_calibration_second_value(0);
         set_var_calibration_zero(0);
         calibration_active = false;
+        calibration_saving = false;
         loadScreen(SCREEN_ID_MAIN);
     }
 }
