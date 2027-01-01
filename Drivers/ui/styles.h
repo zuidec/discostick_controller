@@ -83,6 +83,13 @@ lv_style_t *get_style_cdu_checkbox_INDICATOR_CHECKED();
 void add_style_cdu_checkbox(lv_obj_t *obj);
 void remove_style_cdu_checkbox(lv_obj_t *obj);
 
+// Style: cdu_dropdown_child
+lv_style_t *get_style_cdu_dropdown_child_MAIN_DEFAULT();
+lv_style_t *get_style_cdu_dropdown_child_SCROLLBAR_DEFAULT();
+lv_style_t *get_style_cdu_dropdown_child_SELECTED_CHECKED();
+void add_style_cdu_dropdown_child(lv_obj_t *obj);
+void remove_style_cdu_dropdown_child(lv_obj_t *obj);
+
 #ifdef __cplusplus
 }
 #endif

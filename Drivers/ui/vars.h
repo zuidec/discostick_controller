@@ -63,18 +63,16 @@ enum FlowGlobalVariables {
     FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_POS_LABEL = 33,
     FLOW_GLOBAL_VARIABLE_DETAILS_FILTER_ALPHA_LABEL = 34,
     FLOW_GLOBAL_VARIABLE_DETAILS_MSG_LABEL = 35,
-    FLOW_GLOBAL_VARIABLE_DETAILS_MSG_BOOL_VALUE = 36,
-    FLOW_GLOBAL_VARIABLE_DETAILS_MSG_NUM_VALUE = 37,
-    FLOW_GLOBAL_VARIABLE_DETAILS_MSG_BOX_BOOL_HIDDEN = 38,
-    FLOW_GLOBAL_VARIABLE_DETAILS_MSG_BOX_NUM_HIDDEN = 39,
-    FLOW_GLOBAL_VARIABLE_DETAILS_STEPPER_IS_ENABLED = 40,
-    FLOW_GLOBAL_VARIABLE_PITCH_AXIS_DISABLED = 41,
-    FLOW_GLOBAL_VARIABLE_ROLL_AXIS_DISABLED = 42,
-    FLOW_GLOBAL_VARIABLE_THRUST_AXIS_DISABLED = 43,
-    FLOW_GLOBAL_VARIABLE_YAW_AXIS_DISABLED = 44,
-    FLOW_GLOBAL_VARIABLE_CALIBRATION_ZERO_LABEL = 45,
-    FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_NEG_LABEL = 46,
-    FLOW_GLOBAL_VARIABLE_CALIBRATION_CURRENT_VALUE_LABEL = 47
+    FLOW_GLOBAL_VARIABLE_DETAILS_MSG_NUM_VALUE = 36,
+    FLOW_GLOBAL_VARIABLE_DETAILS_MSG_BOX_NUM_HIDDEN = 37,
+    FLOW_GLOBAL_VARIABLE_DETAILS_STEPPER_IS_ENABLED = 38,
+    FLOW_GLOBAL_VARIABLE_PITCH_AXIS_DISABLED = 39,
+    FLOW_GLOBAL_VARIABLE_ROLL_AXIS_DISABLED = 40,
+    FLOW_GLOBAL_VARIABLE_THRUST_AXIS_DISABLED = 41,
+    FLOW_GLOBAL_VARIABLE_YAW_AXIS_DISABLED = 42,
+    FLOW_GLOBAL_VARIABLE_CALIBRATION_ZERO_LABEL = 43,
+    FLOW_GLOBAL_VARIABLE_DETAILS_STEP_SIZE_NEG_LABEL = 44,
+    FLOW_GLOBAL_VARIABLE_CALIBRATION_CURRENT_VALUE_LABEL = 45
 };
 
 // Native global variables
@@ -151,12 +149,8 @@ extern const char *get_var_details_filter_alpha_label();
 extern void set_var_details_filter_alpha_label(const char *value);
 extern const char *get_var_details_msg_label();
 extern void set_var_details_msg_label(const char *value);
-extern bool get_var_details_msg_bool_value();
-extern void set_var_details_msg_bool_value(bool value);
 extern const char *get_var_details_msg_num_value();
 extern void set_var_details_msg_num_value(const char *value);
-extern bool get_var_details_msg_box_bool_hidden();
-extern void set_var_details_msg_box_bool_hidden(bool value);
 extern bool get_var_details_msg_box_num_hidden();
 extern void set_var_details_msg_box_num_hidden(bool value);
 extern bool get_var_details_stepper_is_enabled();

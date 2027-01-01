@@ -632,6 +632,72 @@ void remove_style_cdu_checkbox(lv_obj_t *obj) {
 };
 
 //
+// Style: cdu_dropdown_child
+//
+
+void init_style_cdu_dropdown_child_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_bg_color(style, lv_color_hex(0x000000));
+    lv_style_set_border_color(style, lv_color_hex(theme_colors[active_theme_index][1]));
+    lv_style_set_text_color(style, lv_color_hex(theme_colors[active_theme_index][1]));
+    lv_style_set_text_font(style, &ui_font_viper_disp_font_bold_14);
+    lv_style_set_radius(style, 0);
+};
+
+lv_style_t *get_style_cdu_dropdown_child_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_cdu_dropdown_child_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void init_style_cdu_dropdown_child_SCROLLBAR_DEFAULT(lv_style_t *style) {
+    lv_style_set_bg_color(style, lv_color_hex(theme_colors[active_theme_index][1]));
+    lv_style_set_radius(style, 0);
+};
+
+lv_style_t *get_style_cdu_dropdown_child_SCROLLBAR_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_cdu_dropdown_child_SCROLLBAR_DEFAULT(style);
+    }
+    return style;
+};
+
+void init_style_cdu_dropdown_child_SELECTED_CHECKED(lv_style_t *style) {
+    lv_style_set_bg_color(style, lv_color_hex(theme_colors[active_theme_index][1]));
+    lv_style_set_text_color(style, lv_color_hex(0x000000));
+};
+
+lv_style_t *get_style_cdu_dropdown_child_SELECTED_CHECKED() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_cdu_dropdown_child_SELECTED_CHECKED(style);
+    }
+    return style;
+};
+
+void add_style_cdu_dropdown_child(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_cdu_dropdown_child_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_style(obj, get_style_cdu_dropdown_child_SCROLLBAR_DEFAULT(), LV_PART_SCROLLBAR | LV_STATE_DEFAULT);
+    lv_obj_add_style(obj, get_style_cdu_dropdown_child_SELECTED_CHECKED(), LV_PART_SELECTED | LV_STATE_CHECKED);
+};
+
+void remove_style_cdu_dropdown_child(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_cdu_dropdown_child_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_remove_style(obj, get_style_cdu_dropdown_child_SCROLLBAR_DEFAULT(), LV_PART_SCROLLBAR | LV_STATE_DEFAULT);
+    lv_obj_remove_style(obj, get_style_cdu_dropdown_child_SELECTED_CHECKED(), LV_PART_SELECTED | LV_STATE_CHECKED);
+};
+
+//
 //
 //
 
@@ -650,6 +716,7 @@ void add_style(lv_obj_t *obj, int32_t styleIndex) {
         add_style_cdu_label_orange,
         add_style_cdu_screen,
         add_style_cdu_checkbox,
+        add_style_cdu_dropdown_child,
     };
     add_style_funcs[styleIndex](obj);
 }
@@ -669,6 +736,7 @@ void remove_style(lv_obj_t *obj, int32_t styleIndex) {
         remove_style_cdu_label_orange,
         remove_style_cdu_screen,
         remove_style_cdu_checkbox,
+        remove_style_cdu_dropdown_child,
     };
     remove_style_funcs[styleIndex](obj);
 }

@@ -11,6 +11,7 @@ extern "C" {
 
 void ui_init();
 void ui_tick();
+void ui_setup_keypad(void);
 
 void loadScreen(enum ScreensEnum screenId);
 

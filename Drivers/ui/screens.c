@@ -73,7 +73,7 @@ static void event_handler_cb_settings_log_bus_dropdown(lv_event_t *e) {
     }
 }
 
-static void event_handler_cb_settings_obj29(lv_event_t *e) {
+static void event_handler_cb_settings_obj27(lv_event_t *e) {
     lv_event_code_t event = lv_event_get_code(e);
     if (event == LV_EVENT_VALUE_CHANGED) {
         lv_obj_t *ta = lv_event_get_target_obj(e);
@@ -1179,6 +1179,24 @@ void create_screen_details() {
             lv_label_set_text_static(obj, "Stepper enabled");
         }
         {
+            // d_is_symmetric_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.d_is_symmetric_label = obj;
+            lv_obj_set_pos(obj, 184, 245);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            add_style_cdu_label(obj);
+            lv_label_set_text(obj, "");
+        }
+        {
+            // d_is_inferred_zero_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.d_is_inferred_zero_label = obj;
+            lv_obj_set_pos(obj, 184, 205);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            add_style_cdu_label(obj);
+            lv_label_set_text(obj, "");
+        }
+        {
             lv_obj_t *obj = lv_checkbox_create(parent_obj);
             objects.obj21 = obj;
             lv_obj_set_pos(obj, 403, 282);
@@ -1238,25 +1256,6 @@ void create_screen_details() {
                     // d_physical_min_label
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.d_physical_min_label = obj;
-                    lv_obj_set_pos(obj, -1, -5);
-                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                    add_style_cdu_label_button(obj);
-                    lv_label_set_text(obj, "");
-                }
-            }
-        }
-        {
-            lv_obj_t *obj = lv_button_create(parent_obj);
-            lv_obj_set_pos(obj, 169, 240);
-            lv_obj_set_size(obj, 62, 24);
-            lv_obj_add_event_cb(obj, action_details_set_symmetric, LV_EVENT_PRESSED, (void *)0);
-            add_style_cdu_button(obj);
-            {
-                lv_obj_t *parent_obj = obj;
-                {
-                    // d_is_symmetric_label
-                    lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.d_is_symmetric_label = obj;
                     lv_obj_set_pos(obj, -1, -5);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     add_style_cdu_label_button(obj);
@@ -1341,8 +1340,9 @@ void create_screen_details() {
             }
         }
         {
+            // details_num_box
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.obj24 = obj;
+            objects.details_num_box = obj;
             lv_obj_set_pos(obj, 0, 0);
             lv_obj_set_size(obj, 480, 320);
             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1351,39 +1351,7 @@ void create_screen_details() {
             lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            create_user_widget_details_num_box(obj, 54);
-        }
-        {
-            lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.obj25 = obj;
-            lv_obj_set_pos(obj, 0, 0);
-            lv_obj_set_size(obj, 480, 320);
-            lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            create_user_widget_details_bool_box(obj, 60);
-        }
-        {
-            lv_obj_t *obj = lv_button_create(parent_obj);
-            lv_obj_set_pos(obj, 169, 200);
-            lv_obj_set_size(obj, 62, 24);
-            lv_obj_add_event_cb(obj, action_details_set_inferred_zero, LV_EVENT_PRESSED, (void *)0);
-            add_style_cdu_button(obj);
-            {
-                lv_obj_t *parent_obj = obj;
-                {
-                    // d_is_inferred_zero_label
-                    lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.d_is_inferred_zero_label = obj;
-                    lv_obj_set_pos(obj, -1, -5);
-                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                    add_style_cdu_label_button(obj);
-                    lv_label_set_text(obj, "");
-                }
-            }
+            create_user_widget_details_num_box(obj, 55);
         }
     }
     
@@ -1437,6 +1405,24 @@ void tick_screen_details() {
         }
     }
     {
+        const char *new_val = get_var_details_is_symmetric_label();
+        const char *cur_val = lv_label_get_text(objects.d_is_symmetric_label);
+        if (strcmp(new_val, cur_val) != 0) {
+            tick_value_change_obj = objects.d_is_symmetric_label;
+            lv_label_set_text(objects.d_is_symmetric_label, new_val);
+            tick_value_change_obj = NULL;
+        }
+    }
+    {
+        const char *new_val = get_var_details_is_inferred_zero_label();
+        const char *cur_val = lv_label_get_text(objects.d_is_inferred_zero_label);
+        if (strcmp(new_val, cur_val) != 0) {
+            tick_value_change_obj = objects.d_is_inferred_zero_label;
+            lv_label_set_text(objects.d_is_inferred_zero_label, new_val);
+            tick_value_change_obj = NULL;
+        }
+    }
+    {
         bool new_val = get_var_details_stepper_is_enabled();
         bool cur_val = lv_obj_has_state(objects.obj21, LV_STATE_CHECKED);
         if (new_val != cur_val) {
@@ -1477,15 +1463,6 @@ void tick_screen_details() {
         }
     }
     {
-        const char *new_val = get_var_details_is_symmetric_label();
-        const char *cur_val = lv_label_get_text(objects.d_is_symmetric_label);
-        if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.d_is_symmetric_label;
-            lv_label_set_text(objects.d_is_symmetric_label, new_val);
-            tick_value_change_obj = NULL;
-        }
-    }
-    {
         const char *new_val = get_var_details_filter_alpha_label();
         const char *cur_val = lv_label_get_text(objects.d_filter_alpha_label);
         if (strcmp(new_val, cur_val) != 0) {
@@ -1494,40 +1471,17 @@ void tick_screen_details() {
             tick_value_change_obj = NULL;
         }
     }
-    tick_user_widget_details_num_box(54);
+    tick_user_widget_details_num_box(55);
     {
         bool new_val = get_var_details_msg_box_num_hidden();
-        bool cur_val = lv_obj_has_flag(objects.obj24, LV_OBJ_FLAG_HIDDEN);
+        bool cur_val = lv_obj_has_flag(objects.details_num_box, LV_OBJ_FLAG_HIDDEN);
         if (new_val != cur_val) {
-            tick_value_change_obj = objects.obj24;
+            tick_value_change_obj = objects.details_num_box;
             if (new_val) {
-                lv_obj_add_flag(objects.obj24, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_add_flag(objects.details_num_box, LV_OBJ_FLAG_HIDDEN);
             } else {
-                lv_obj_remove_flag(objects.obj24, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_remove_flag(objects.details_num_box, LV_OBJ_FLAG_HIDDEN);
             }
-            tick_value_change_obj = NULL;
-        }
-    }
-    tick_user_widget_details_bool_box(60);
-    {
-        bool new_val = get_var_details_msg_box_bool_hidden();
-        bool cur_val = lv_obj_has_flag(objects.obj25, LV_OBJ_FLAG_HIDDEN);
-        if (new_val != cur_val) {
-            tick_value_change_obj = objects.obj25;
-            if (new_val) {
-                lv_obj_add_flag(objects.obj25, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_remove_flag(objects.obj25, LV_OBJ_FLAG_HIDDEN);
-            }
-            tick_value_change_obj = NULL;
-        }
-    }
-    {
-        const char *new_val = get_var_details_is_inferred_zero_label();
-        const char *cur_val = lv_label_get_text(objects.d_is_inferred_zero_label);
-        if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.d_is_inferred_zero_label;
-            lv_label_set_text(objects.d_is_inferred_zero_label, new_val);
             tick_value_change_obj = NULL;
         }
     }
@@ -1543,7 +1497,7 @@ void create_screen_settings() {
         lv_obj_t *parent_obj = obj;
         {
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.obj26 = obj;
+            objects.obj24 = obj;
             lv_obj_set_pos(obj, 0, 1);
             lv_obj_set_size(obj, 480, 60);
             lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
@@ -1554,7 +1508,7 @@ void create_screen_settings() {
                 lv_obj_t *parent_obj = obj;
                 {
                     lv_obj_t *obj = lv_line_create(parent_obj);
-                    objects.obj27 = obj;
+                    objects.obj25 = obj;
                     lv_obj_set_pos(obj, -16, 42);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     static lv_point_precise_t line_points[] = {
@@ -1600,7 +1554,7 @@ void create_screen_settings() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj28 = obj;
+            objects.obj26 = obj;
             lv_obj_set_pos(obj, 12, 81);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             add_style_cdu_label(obj);
@@ -1617,13 +1571,6 @@ void create_screen_settings() {
         {
             // discostick_bus_dropdown
             lv_obj_t *obj = lv_dropdown_create(parent_obj);
-            lv_obj_t * list = lv_dropdown_get_list(obj); 
-            add_style_cdu_dropdown_list(list);
-            lv_obj_set_style_bg_color(list, lv_color_hex(theme_colors[active_theme_index][1]),
-                LV_PART_SELECTED| LV_STATE_CHECKED);
-
-            lv_obj_set_style_text_color(list, lv_color_black(),
-                LV_PART_SELECTED| LV_STATE_CHECKED);
             objects.discostick_bus_dropdown = obj;
             lv_obj_set_pos(obj, 364, 75);
             lv_obj_set_size(obj, 100, 25);
@@ -1632,17 +1579,17 @@ void create_screen_settings() {
             lv_obj_add_event_cb(obj, event_handler_cb_settings_discostick_bus_dropdown, LV_EVENT_ALL, 0);
             lv_obj_set_scrollbar_mode(obj, LV_SCROLLBAR_MODE_OFF);
             add_style_cdu_dropdown(obj);
+            {
+                lv_obj_t *parent_obj = obj;
+                {
+                    lv_obj_t *obj = lv_dropdown_get_list(parent_obj);
+                    add_style_cdu_dropdown_child(obj);
+                }
+            }
         }
         {
             // log_bus_dropdown
             lv_obj_t *obj = lv_dropdown_create(parent_obj);
-            lv_obj_t * list = lv_dropdown_get_list(obj); 
-            add_style_cdu_dropdown_list(list);
-            lv_obj_set_style_bg_color(list, lv_color_hex(theme_colors[active_theme_index][1]),
-                LV_PART_SELECTED| LV_STATE_CHECKED);
-
-            lv_obj_set_style_text_color(list, lv_color_black(),
-                LV_PART_SELECTED| LV_STATE_CHECKED);
             objects.log_bus_dropdown = obj;
             lv_obj_set_pos(obj, 364, 114);
             lv_obj_set_size(obj, 100, 25);
@@ -1652,14 +1599,21 @@ void create_screen_settings() {
             lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_set_scrollbar_mode(obj, LV_SCROLLBAR_MODE_OFF);
             add_style_cdu_dropdown(obj);
+            {
+                lv_obj_t *parent_obj = obj;
+                {
+                    lv_obj_t *obj = lv_dropdown_get_list(parent_obj);
+                    add_style_cdu_dropdown_child(obj);
+                }
+            }
         }
         {
             lv_obj_t *obj = lv_checkbox_create(parent_obj);
-            objects.obj29 = obj;
+            objects.obj27 = obj;
             lv_obj_set_pos(obj, 296, 113);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_checkbox_set_text_static(obj, "");
-            lv_obj_add_event_cb(obj, event_handler_cb_settings_obj29, LV_EVENT_ALL, 0);
+            lv_obj_add_event_cb(obj, event_handler_cb_settings_obj27, LV_EVENT_ALL, 0);
             add_style_cdu_checkbox(obj);
         }
         {
@@ -1734,13 +1688,13 @@ void tick_screen_settings() {
     }
     {
         bool new_val = get_var_log_bus_enabled();
-        bool cur_val = lv_obj_has_state(objects.obj29, LV_STATE_CHECKED);
+        bool cur_val = lv_obj_has_state(objects.obj27, LV_STATE_CHECKED);
         if (new_val != cur_val) {
-            tick_value_change_obj = objects.obj29;
+            tick_value_change_obj = objects.obj27;
             if (new_val) {
-                lv_obj_add_state(objects.obj29, LV_STATE_CHECKED);
+                lv_obj_add_state(objects.obj27, LV_STATE_CHECKED);
             } else {
-                lv_obj_remove_state(objects.obj29, LV_STATE_CHECKED);
+                lv_obj_remove_state(objects.obj27, LV_STATE_CHECKED);
             }
             tick_value_change_obj = NULL;
         }
@@ -1757,7 +1711,7 @@ void create_screen_calibration() {
         lv_obj_t *parent_obj = obj;
         {
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.obj30 = obj;
+            objects.obj28 = obj;
             lv_obj_set_pos(obj, 0, 1);
             lv_obj_set_size(obj, 480, 60);
             lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
@@ -1768,7 +1722,7 @@ void create_screen_calibration() {
                 lv_obj_t *parent_obj = obj;
                 {
                     lv_obj_t *obj = lv_line_create(parent_obj);
-                    objects.obj31 = obj;
+                    objects.obj29 = obj;
                     lv_obj_set_pos(obj, -16, 42);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     static lv_point_precise_t line_points[] = {
@@ -1886,7 +1840,7 @@ void create_screen_calibration() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj32 = obj;
+            objects.obj30 = obj;
             lv_obj_set_pos(obj, 101, 220);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             add_style_cdu_label(obj);
@@ -1901,7 +1855,7 @@ void create_screen_calibration() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj33 = obj;
+            objects.obj31 = obj;
             lv_obj_set_pos(obj, 391, 190);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             add_style_cdu_label_button(obj);
@@ -1955,19 +1909,19 @@ void tick_screen_calibration() {
     }
     {
         const char *new_val = get_var_calibration_zero_label();
-        const char *cur_val = lv_label_get_text(objects.obj32);
+        const char *cur_val = lv_label_get_text(objects.obj30);
         if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.obj32;
-            lv_label_set_text(objects.obj32, new_val);
+            tick_value_change_obj = objects.obj30;
+            lv_label_set_text(objects.obj30, new_val);
             tick_value_change_obj = NULL;
         }
     }
     {
         const char *new_val = get_var_calibration_current_value_label();
-        const char *cur_val = lv_label_get_text(objects.obj33);
+        const char *cur_val = lv_label_get_text(objects.obj31);
         if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.obj33;
-            lv_label_set_text(objects.obj33, new_val);
+            tick_value_change_obj = objects.obj31;
+            lv_label_set_text(objects.obj31, new_val);
             tick_value_change_obj = NULL;
         }
     }
@@ -2033,6 +1987,7 @@ void create_user_widget_details_num_box(lv_obj_t *parent_obj, int startWidgetInd
                     lv_obj_set_style_text_font(obj, &ui_font_viper_disp_font_bold_14, LV_PART_MAIN | LV_STATE_DEFAULT);
                 }
                 {
+                    // details_num_box
                     lv_obj_t *obj = lv_keyboard_create(parent_obj);
                     ((lv_obj_t **)&objects)[startWidgetIndex + 4] = obj;
                     lv_obj_set_pos(obj, -9, 46);
@@ -2163,141 +2118,6 @@ void tick_user_widget_page_banner(int startWidgetIndex) {
     (void)startWidgetIndex;
 }
 
-void create_user_widget_details_bool_box(lv_obj_t *parent_obj, int startWidgetIndex) {
-    (void)startWidgetIndex;
-    lv_obj_t *obj = parent_obj;
-    {
-        lv_obj_t *parent_obj = obj;
-        {
-            lv_obj_t *obj = lv_obj_create(parent_obj);
-            ((lv_obj_t **)&objects)[startWidgetIndex + 0] = obj;
-            lv_obj_set_pos(obj, 146, 94);
-            lv_obj_set_size(obj, 188, 100);
-            lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_set_style_bg_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_color(obj, lv_color_hex(0x0dff00), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            {
-                lv_obj_t *parent_obj = obj;
-                {
-                    lv_obj_t *obj = lv_button_create(parent_obj);
-                    ((lv_obj_t **)&objects)[startWidgetIndex + 1] = obj;
-                    lv_obj_set_pos(obj, -8, 38);
-                    lv_obj_set_size(obj, 84, 33);
-                    lv_obj_add_event_cb(obj, action_details_msg_box_true, LV_EVENT_PRESSED, (void *)0);
-                    add_style_cdu_button(obj);
-                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_outline_color(obj, lv_color_hex(theme_colors[active_theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_outline_width(obj, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    {
-                        lv_obj_t *parent_obj = obj;
-                        {
-                            lv_obj_t *obj = lv_label_create(parent_obj);
-                            ((lv_obj_t **)&objects)[startWidgetIndex + 4] = obj;
-                            lv_obj_set_pos(obj, 10, 0);
-                            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                            add_style_cdu_label_button(obj);
-                            lv_label_set_text_static(obj, "true");
-                        }
-                    }
-                }
-                {
-                    // details_msg_oldval_label_1
-                    lv_obj_t *obj = lv_label_create(parent_obj);
-                    ((lv_obj_t **)&objects)[startWidgetIndex + 2] = obj;
-                    lv_obj_set_pos(obj, 28, 8);
-                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                    add_style_cdu_label(obj);
-                    lv_label_set_text(obj, "");
-                }
-                {
-                    lv_obj_t *obj = lv_label_create(parent_obj);
-                    lv_obj_set_pos(obj, -8, -9);
-                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                    add_style_cdu_label(obj);
-                    lv_label_set_text_static(obj, "enter a new value for ");
-                }
-                {
-                    lv_obj_t *obj = lv_button_create(parent_obj);
-                    ((lv_obj_t **)&objects)[startWidgetIndex + 3] = obj;
-                    lv_obj_set_pos(obj, 80, 38);
-                    lv_obj_set_size(obj, 84, 33);
-                    lv_obj_add_event_cb(obj, action_details_msg_box_false, LV_EVENT_PRESSED, (void *)0);
-                    add_style_cdu_button(obj);
-                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_outline_color(obj, lv_color_hex(theme_colors[active_theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_outline_width(obj, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    {
-                        lv_obj_t *parent_obj = obj;
-                        {
-                            lv_obj_t *obj = lv_label_create(parent_obj);
-                            ((lv_obj_t **)&objects)[startWidgetIndex + 5] = obj;
-                            lv_obj_set_pos(obj, 6, 0);
-                            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                            add_style_cdu_label_button(obj);
-                            lv_label_set_text_static(obj, "false");
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-void tick_user_widget_details_bool_box(int startWidgetIndex) {
-    (void)startWidgetIndex;
-    {
-        bool new_val = get_var_details_msg_box_bool_hidden();
-        bool cur_val = lv_obj_has_flag(((lv_obj_t **)&objects)[startWidgetIndex + 0], LV_OBJ_FLAG_HIDDEN);
-        if (new_val != cur_val) {
-            tick_value_change_obj = ((lv_obj_t **)&objects)[startWidgetIndex + 0];
-            if (new_val) {
-                lv_obj_add_flag(((lv_obj_t **)&objects)[startWidgetIndex + 0], LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_remove_flag(((lv_obj_t **)&objects)[startWidgetIndex + 0], LV_OBJ_FLAG_HIDDEN);
-            }
-            tick_value_change_obj = NULL;
-        }
-    }
-    {
-        bool new_val = get_var_details_msg_box_bool_hidden();
-        bool cur_val = lv_obj_has_flag(((lv_obj_t **)&objects)[startWidgetIndex + 4], LV_OBJ_FLAG_HIDDEN);
-        if (new_val != cur_val) {
-            tick_value_change_obj = ((lv_obj_t **)&objects)[startWidgetIndex + 4];
-            if (new_val) {
-                lv_obj_add_flag(((lv_obj_t **)&objects)[startWidgetIndex + 4], LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_remove_flag(((lv_obj_t **)&objects)[startWidgetIndex + 4], LV_OBJ_FLAG_HIDDEN);
-            }
-            tick_value_change_obj = NULL;
-        }
-    }
-    {
-        const char *new_val = get_var_details_msg_label();
-        const char *cur_val = lv_label_get_text(((lv_obj_t **)&objects)[startWidgetIndex + 2]);
-        if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = ((lv_obj_t **)&objects)[startWidgetIndex + 2];
-            lv_label_set_text(((lv_obj_t **)&objects)[startWidgetIndex + 2], new_val);
-            tick_value_change_obj = NULL;
-        }
-    }
-    {
-        bool new_val = get_var_details_msg_box_bool_hidden();
-        bool cur_val = lv_obj_has_flag(((lv_obj_t **)&objects)[startWidgetIndex + 5], LV_OBJ_FLAG_HIDDEN);
-        if (new_val != cur_val) {
-            tick_value_change_obj = ((lv_obj_t **)&objects)[startWidgetIndex + 5];
-            if (new_val) {
-                lv_obj_add_flag(((lv_obj_t **)&objects)[startWidgetIndex + 5], LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_remove_flag(((lv_obj_t **)&objects)[startWidgetIndex + 5], LV_OBJ_FLAG_HIDDEN);
-            }
-            tick_value_change_obj = NULL;
-        }
-    }
-}
-
 typedef void (*tick_screen_func_t)();
 tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_main,
@@ -2404,7 +2224,7 @@ void change_color_theme(uint32_t theme_index) {
             int startWidgetIndex;
             (void)startWidgetIndex;
             {
-                startWidgetIndex = 54;
+                startWidgetIndex = 55;
                 lv_obj_set_style_text_color(((lv_obj_t **)&objects)[startWidgetIndex + 1], lv_color_hex(theme_colors[theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
                 lv_obj_set_style_text_color(((lv_obj_t **)&objects)[startWidgetIndex + 2], lv_color_hex(theme_colors[theme_index][0]), LV_PART_MAIN | LV_STATE_DEFAULT);
                 lv_obj_set_style_border_color(((lv_obj_t **)&objects)[startWidgetIndex + 3], lv_color_hex(theme_colors[theme_index][0]), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -2412,11 +2232,6 @@ void change_color_theme(uint32_t theme_index) {
                 lv_obj_set_style_text_color(((lv_obj_t **)&objects)[startWidgetIndex + 4], lv_color_hex(theme_colors[theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
                 lv_obj_set_style_text_color(((lv_obj_t **)&objects)[startWidgetIndex + 4], lv_color_hex(theme_colors[theme_index][1]), LV_PART_ITEMS | LV_STATE_DEFAULT);
                 lv_obj_set_style_outline_color(((lv_obj_t **)&objects)[startWidgetIndex + 4], lv_color_hex(theme_colors[theme_index][0]), LV_PART_ITEMS | LV_STATE_DEFAULT);
-            }
-            {
-                startWidgetIndex = 60;
-                lv_obj_set_style_outline_color(((lv_obj_t **)&objects)[startWidgetIndex + 1], lv_color_hex(theme_colors[theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
-                lv_obj_set_style_outline_color(((lv_obj_t **)&objects)[startWidgetIndex + 3], lv_color_hex(theme_colors[theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
             }
         }
     }
@@ -2447,6 +2262,10 @@ void change_color_theme(uint32_t theme_index) {
     lv_style_set_bg_color(get_style_cdu_screen_MAIN_DEFAULT(), lv_color_hex(theme_colors[theme_index][5]));
     lv_style_set_border_color(get_style_cdu_checkbox_INDICATOR_DEFAULT(), lv_color_hex(theme_colors[theme_index][0]));
     lv_style_set_text_color(get_style_cdu_checkbox_INDICATOR_CHECKED(), lv_color_hex(theme_colors[theme_index][1]));
+    lv_style_set_border_color(get_style_cdu_dropdown_child_MAIN_DEFAULT(), lv_color_hex(theme_colors[theme_index][1]));
+    lv_style_set_text_color(get_style_cdu_dropdown_child_MAIN_DEFAULT(), lv_color_hex(theme_colors[theme_index][1]));
+    lv_style_set_bg_color(get_style_cdu_dropdown_child_SCROLLBAR_DEFAULT(), lv_color_hex(theme_colors[theme_index][1]));
+    lv_style_set_bg_color(get_style_cdu_dropdown_child_SELECTED_CHECKED(), lv_color_hex(theme_colors[theme_index][1]));
     lv_obj_invalidate(objects.main);
     lv_obj_invalidate(objects.details);
     lv_obj_invalidate(objects.settings);

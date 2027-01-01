@@ -141,9 +141,7 @@ char details_step_size_neg_label[AXIS_LABEL_LEN] = "0\0";
 char details_filter_alpha_label[AXIS_LABEL_LEN] = "0\0";
 char details_msg_label[AXIS_LABEL_LEN] = "0\0";
 char details_msg_num_value[AXIS_LABEL_LEN] = "0\0";
-bool details_msg_bool_value = false;
 bool details_msg_num_hidden = true;
-bool details_msg_bool_hidden = true;
 bool details_stepper_enabled = true;
 
 /******************************************************************************
@@ -753,28 +751,12 @@ void set_var_details_msg_label(const char* value) {
     npf_snprintf(details_msg_label, AXIS_LABEL_LEN, "%s", value);
 }
 
-bool get_var_details_msg_bool_value() {
-    return details_msg_bool_value;
-}
-
-void set_var_details_msg_bool_value(bool value) {
-    details_msg_bool_value = value;
-}
-
 const char* get_var_details_msg_num_value() {
     return details_msg_num_value;
 }
 
 void set_var_details_msg_num_value(const char* value) {
     npf_snprintf(details_msg_num_value, AXIS_LABEL_LEN, "%s", value);
-}
-
-bool get_var_details_msg_box_bool_hidden() {
-    return details_msg_bool_hidden;
-}
-
-void set_var_details_msg_box_bool_hidden(bool value) {
-    details_msg_bool_hidden = value;
 }
 
 bool get_var_details_msg_box_num_hidden() {
