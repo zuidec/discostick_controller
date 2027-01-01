@@ -267,6 +267,7 @@ void action_calibration_save(lv_event_t* e) {
         new_cal.physical_max = get_var_calibration_first_value();
         new_cal.physical_min = get_var_calibration_second_value();
         new_cal.zero = get_var_calibration_zero();
+        new_cal.is_inferred_zero = !new_cal.is_symmetric;// use the captured center on two-way axes
         if(false == send_calibration(handle, &new_cal)) {
             set_var_calibration_scr_instruction("Invalid calibration, press reset");
             return;
