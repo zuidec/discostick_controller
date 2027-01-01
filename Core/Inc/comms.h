@@ -15,9 +15,9 @@ extern "C"  {
 /*
  *	Includes
  */
-#include "ui_types.h"
-#include "calibration.h"
 #include <stdbool.h>
+#include "axis_control.h"
+#include "com_port.h"
 
 /*
  *	Defines
@@ -36,7 +36,7 @@ extern "C"  {
  */
 
 void upload_calibration_factors(axis_handle_t*);
-bool load_calibration_factors(axis_handle_t*);
+com_addr_t get_axis_addr(uint8_t axis);
 void send_stepper_command(uint8_t, bool);
 
 

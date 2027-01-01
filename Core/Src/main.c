@@ -50,6 +50,7 @@
 #include "qspi_bus.h"
 #include "axis_control.h"
 #include "com_port.h"
+#include "comms.h"
 
 /* USER CODE END Includes */
 
@@ -154,7 +155,6 @@ void request_calibrations(com_port_t* port);
 static void poll_calibration(void);
 static void set_axis_values(axis_union_t*);
 static void set_axis_connection(axis_t, bool);
-static com_addr_t get_axis_addr(uint8_t axis);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -617,8 +617,6 @@ com_response_t command_cb(com_packet_t* command, com_packet_t* reply) {
         case CMD_GET_CAL:
         case CMD_SET_CAL:
         case CMD_GET_DEVS:
-        case CMD_GET_ALPHA:
-        case CMD_SET_ALPHA:
         case CMD_STEP_ON:
         case CMD_STEP_OFF:
         case CMD_CDR_EN:
@@ -628,20 +626,6 @@ com_response_t command_cb(com_packet_t* command, com_packet_t* reply) {
             break;
     }
     return response;
-}
-
-static com_addr_t get_axis_addr(uint8_t axis) {
-    switch(axis) {
-        case axis_pitch:
-        case axis_roll:
-            return COM_ADDR_CYCLIC;
-        case axis_yaw:
-            return COM_ADDR_PEDAL;
-        case axis_thrust:
-            return COM_ADDR_COLL;
-        default:
-            return COM_ADDR_NONE;
-    }
 }
 
 static void request_calibration(axis_union_t* axis) {
@@ -658,24 +642,6 @@ static void request_calibration(axis_union_t* axis) {
     }
 }
 
-void send_stepper_command(uint8_t axis, bool enable) {
-    com_addr_t dest = get_axis_addr(axis);
-    if(dest == COM_ADDR_NONE) {
-        return;
-    }
-    com_port_send_cmd(&coll_port, dest, enable ? CMD_STEP_ON : CMD_STEP_OFF, &axis, sizeof(axis));
-}
-
-void upload_calibration_factors(axis_handle_t* handle) {
-    com_addr_t dest = get_axis_addr(handle->axis);
-    if(dest == COM_ADDR_NONE) {
-        return;
-    }
-    uint8_t data[sizeof(axis_calibration_factors_t) + sizeof(uint8_t)];
-    data[COM_PACKET_AXIS_OFFSET] = handle->axis;
-    memcpy(&data[COM_PACKET_DATA_OFFSET], &handle->calibration, sizeof(axis_calibration_factors_t));
-    com_port_send_cmd(&coll_port, dest, CMD_SET_CAL, data, sizeof(data));
-}
 
 static void poll_calibration(void) {
     static uint32_t last_request = 0;
