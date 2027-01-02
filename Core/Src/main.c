@@ -272,7 +272,7 @@ int main(void) {
                 full_refresh_countdown = 200;
             }
         }
-        if(HAL_GetTick() - axis_update_time > 1000) {
+        if(HAL_GetTick() - axis_update_time > 50) {
             tval = coll_report.thrust;
             set_var_thrust_axis_value(tval);
             pval = cyclic_report.pitch;
